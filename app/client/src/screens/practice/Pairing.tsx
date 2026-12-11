@@ -69,17 +69,8 @@ export function Pairing(props: {
       <DurationDial minutes={choices.minutes} onChange={(minutes) => set({ minutes })} />
 
       <Note>Chat and timer unlock after both learners tap Ready.</Note>
-      {/* Hidden on a test server with limits off: testers control that outside the app. */}
-      {sessions && !sessions.limitsOff && (
-        <div className="limits">
-          <Icon name="clock" />
-          {/* One span, so the flex row keeps the sentence together instead of splitting it into columns. */}
-          <span>
-            This {sessions.windowHours}-hour window: <b>{sessions.used} / {sessions.limit}</b> sessions · Friend Mode{' '}
-            <b>{sessions.friendUsed} / {sessions.friendLimit}</b>
-          </span>
-        </div>
-      )}
+      {/* Session usage and its countdown live only in Settings › Practice limits (PracticeLimits.tsx).
+          Pairing shows the limit only when it actually stops a session (the message below). */}
       {blocked && (
         <p className="err" role="status">
           {blocked}

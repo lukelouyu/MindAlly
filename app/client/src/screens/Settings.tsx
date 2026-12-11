@@ -16,6 +16,7 @@ import { changePassword, loadHomeContent, newAlias, signOut, updateAccount } fro
 import { Note, Sheet, Toast, TopBar, type ToastMessage } from '../components.tsx';
 import { Icon } from '../icons.tsx';
 import { PracticeSafetySettings } from './PracticeSafetySettings.tsx';
+import { PracticeLimits } from './PracticeLimits.tsx';
 import { navigate } from '../router.ts';
 import { PasswordField, SchoolLevelPicker, usernameHint } from './AccountForm.tsx';
 
@@ -92,6 +93,8 @@ export function Settings({ meState, onMe }: { meState: MeState; onMe: (me: Me) =
               </section>
 
               <PracticeSafetySettings key={me.joinedAt} />
+
+              <PracticeLimits sessions={me.sessions} />
 
               <section aria-labelledby="set-account">
                 <div className="label" id="set-account">Account</div>

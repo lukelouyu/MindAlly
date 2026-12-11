@@ -129,6 +129,8 @@ function sessionAllowance(db: Db, userId: string, limits: SessionLimits): Me['se
     friendUsed: usage.friend,
     friendLimit: off ? 0 : limits.friend,
     windowHours: limits.windowMs / 3_600_000,
+    resetsAt: usage.oldestAt ? new Date(Date.parse(usage.oldestAt) + limits.windowMs).toISOString() : null,
+    friendResetsAt: usage.oldestFriendAt ? new Date(Date.parse(usage.oldestFriendAt) + limits.windowMs).toISOString() : null,
     limitsOff: off,
     blocked: { random: sessionLimitProblem(usage, 'random', limits), friend: sessionLimitProblem(usage, 'friend', limits) },
   };

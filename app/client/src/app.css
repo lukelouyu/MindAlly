@@ -307,6 +307,12 @@ a.btn.primary { color: #fff; }
 .chat-msgs { overflow-y: auto; min-height: 0; padding-bottom: 6px; scrollbar-width: none; }
 .chat-msgs::-webkit-scrollbar { display: none; }
 .chat-msgs .txt { overflow-wrap: anywhere; white-space: pre-wrap; }
+/* Every bubble hugs its text. The partner's messages used to stretch to the full 82% width (a flex
+   column stretches items by default), so "sure" sat in a long empty bubble; only "me" shrank. */
+.chat-msgs .msg { align-self: flex-start; }
+.chat-msgs .msg.me { align-self: flex-end; }
+.chat-msgs .txt { width: fit-content; max-width: 100%; text-wrap: pretty; }
+.chat-msgs .msg.me .txt { margin-left: auto; }
 /* The message list always keeps room for a few messages. When a short screen can't fit
    it plus the hint and composer, the whole column scrolls instead of squashing the list. */
 .chat-body { overflow-y: auto; }
@@ -727,3 +733,17 @@ h1.home-hello { margin: 0; padding-top: 0; font-size: 40px; }
 @media (prefers-reduced-motion: reduce) {
   .gate-badge, .gate-step, .gate-step.now .gate-dot { animation: none; }
 }
+
+/* ---------- Settings: practice limits (PracticeLimits.tsx) ----------
+   A plan-limits style card: title and count, a muted reset line, and a bar of what is left. */
+.limit-intro { margin: 0 0 10px; font-size: 14px; line-height: 1.45; color: var(--muted); }
+.limit-card { display: grid; gap: 18px; padding: 16px 18px; border-radius: 16px; background: #fff; border: 1.5px solid var(--sage-2); }
+.limit-row { display: grid; gap: 4px; }
+.limit-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.limit-top b { font-size: 16px; }
+.limit-count { font-size: 14px; font-weight: 700; color: var(--green); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.limit-sub { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.limit-bar { height: 8px; margin-top: 6px; border-radius: 99px; background: var(--sage); overflow: hidden; }
+.limit-bar span { display: block; height: 100%; border-radius: inherit; background: var(--green); transition: width .6s cubic-bezier(.22, 1, .36, 1); }
+.limit-bar.empty span { background: var(--red); }
+.limit-off { margin: 0; font-size: 14px; color: var(--muted); }

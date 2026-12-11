@@ -97,6 +97,10 @@ export interface SessionAllowance {
   friendUsed: number;
   friendLimit: number;
   windowHours: number;
+  /** When the oldest counted session leaves the rolling window and frees a slot; null when none is used. */
+  resetsAt: string | null;
+  /** The same for Friend Mode: when the oldest Friend Mode session frees its slot. */
+  friendResetsAt: string | null;
   /** True on a development server started with SESSION_LIMITS=off: nothing is limited. */
   limitsOff: boolean;
   /** Why a new session of each mode can't start now (shown on Pairing), or null when it can. */

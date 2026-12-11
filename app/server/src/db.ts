@@ -246,17 +246,19 @@ export interface SessionUsage {
   used: number; // sessions started in the current window
   friend: number; // of those, Friend Mode sessions
   oldestAt: string | null; // when the oldest counted session started (the window frees a slot 5 hours later)
+  oldestFriendAt: string | null; // the same for Friend Mode sessions only
 }
 
 export function sessionUsage(db: Db, userId: string, limits: SessionLimits = SESSION_LIMITS, now = Date.now()): SessionUsage {
   const since = new Date(now - limits.windowMs).toISOString(); // same format as started_at, so text order is time order
   const row = db
     .prepare(
-      `SELECT COUNT(*) AS used, COALESCE(SUM(mode = 'friend'), 0) AS friend, MIN(started_at) AS oldestAt
+      `SELECT COUNT(*) AS used, COALESCE(SUM(mode = 'friend'), 0) AS friend, MIN(started_at) AS oldestAt,
+              MIN(CASE WHEN mode = 'friend' THEN started_at END) AS oldestFriendAt
          FROM session_starts WHERE user_id = ? AND started_at > ?`,
     )
-    .get(userId, since) as { used: number; friend: number; oldestAt: string | null };
-  return { used: Number(row.used), friend: Number(row.friend), oldestAt: row.oldestAt };
+    .get(userId, since) as { used: number; friend: number; oldestAt: string | null; oldestFriendAt: string | null };
+  return { used: Number(row.used), friend: Number(row.friend), oldestAt: row.oldestAt, oldestFriendAt: row.oldestFriendAt };
 }
 
 /** Why this learner can't start another session of this mode now, or null when they can. */
