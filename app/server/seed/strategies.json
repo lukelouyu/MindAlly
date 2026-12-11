@@ -1,0 +1,228 @@
+{
+  "copy": {
+    "label": "Mindfulness & coping strategies",
+    "heading": "Here are some resources to get you started",
+    "helpNote": "Feeling worse, not better? You don’t have to handle it alone. mindline 1771 is free and open 24/7."
+  },
+  "topics": [
+    {
+      "id": "identity",
+      "label": "Searching for self-identity"
+    },
+    {
+      "id": "exams",
+      "label": "Managing exam-related stress"
+    },
+    {
+      "id": "dreams",
+      "label": "Chasing your dreams"
+    },
+    {
+      "id": "bullying",
+      "label": "Responding to bullying"
+    },
+    {
+      "id": "breakups",
+      "label": "Coping with relationship breakups"
+    }
+  ],
+  "strategies": [
+    {
+      "id": "values-sort",
+      "topic": "identity",
+      "kicker": "Understand yourself",
+      "title": "The values sort",
+      "summary": "Pick the five values that matter most to you, and notice how you already live them.",
+      "minutes": 5,
+      "icon": "mirror",
+      "tint": "sky",
+      "intro": "Who you are is less about labels and more about what you care about. Values are a steady place to start.",
+      "steps": [
+        "Read this list slowly: honesty, kindness, family, freedom, learning, fun, fairness, faith, creativity, loyalty, courage, health, adventure, helping others.",
+        "Circle every word that feels like “me”. Add your own if one is missing.",
+        "Narrow it down to five. If two feel close, ask: which one would I keep on a hard day?",
+        "For each of the five, write one thing you did this month that showed it.",
+        "Keep the list somewhere you will see it. It can change as you grow, and that is normal."
+      ]
+    },
+    {
+      "id": "friend-lens",
+      "topic": "identity",
+      "kicker": "Find a new lens",
+      "title": "See yourself through a friend’s eyes",
+      "summary": "We are often harsher on ourselves than on anyone else. Borrow a kinder view for a few minutes.",
+      "minutes": 4,
+      "icon": "pen",
+      "tint": "mint",
+      "intro": "Writing from someone else’s point of view helps you notice strengths you usually skip over.",
+      "steps": [
+        "Think of a person who likes you: a friend, a cousin, a teacher.",
+        "Write three sentences about you as they would describe you to someone new.",
+        "Underline anything that surprised you or that you would not have said yourself.",
+        "Pick one of those qualities and notice it in yourself once tomorrow."
+      ]
+    },
+    {
+      "id": "box-breathing",
+      "topic": "exams",
+      "kicker": "Calm your body",
+      "title": "Box breathing",
+      "summary": "A one-minute breathing pattern you can use at your desk or right before a paper starts.",
+      "minutes": 3,
+      "icon": "wind",
+      "tint": "mint",
+      "intro": "Slow, even breathing tells your body it is safe, which helps your thinking brain come back online.",
+      "steps": [
+        "Sit with both feet on the floor. Breathe out fully.",
+        "Breathe in through your nose for a count of 4.",
+        "Hold gently for 4.",
+        "Breathe out through your mouth for 4.",
+        "Hold for 4, then repeat. Four rounds is enough to feel a difference."
+      ]
+    },
+    {
+      "id": "thought-check",
+      "topic": "exams",
+      "kicker": "Find perspective",
+      "title": "The thought check",
+      "summary": "A short exercise from Cognitive Behavioural Therapy (CBT) to test a worried thought instead of obeying it.",
+      "minutes": 6,
+      "icon": "compass",
+      "tint": "lemon",
+      "intro": "Stress often comes with thoughts like “I’m going to fail everything.” They feel true, but they are guesses.",
+      "steps": [
+        "Write the thought down exactly as it sounds in your head.",
+        "List the evidence for it. Be honest.",
+        "List the evidence against it: past papers you passed, topics you do know, time you still have.",
+        "Write a more balanced thought, e.g. “This paper is hard, and I’ve prepared for parts of it.”",
+        "Notice how strongly you believe the first thought now, from 0 to 10."
+      ]
+    },
+    {
+      "id": "next-step",
+      "topic": "exams",
+      "kicker": "Plan the next step",
+      "title": "Shrink the mountain",
+      "summary": "Turn “study everything” into one small block you can actually start in the next ten minutes.",
+      "minutes": 4,
+      "icon": "mountain",
+      "tint": "peach",
+      "intro": "A huge to-do list makes it hard to start. Starting small is still starting.",
+      "steps": [
+        "Pick one subject and one topic only.",
+        "Set a timer for 25 minutes and put your phone in another room.",
+        "Work until the timer ends, then take a 5-minute break away from the desk.",
+        "After four blocks, take a longer break and eat something.",
+        "Tick off what you did. Progress you can see is motivating."
+      ]
+    },
+    {
+      "id": "tiny-step",
+      "topic": "dreams",
+      "kicker": "Start small",
+      "title": "The when-then plan",
+      "summary": "Big goals stall without a first move. Link one tiny action to something you already do.",
+      "minutes": 4,
+      "icon": "sprout",
+      "tint": "lemon",
+      "intro": "Plans written as “when X happens, I will do Y” are much more likely to happen than plain intentions.",
+      "steps": [
+        "Write your dream in one line. It can be big.",
+        "Ask: what is the smallest step that moves me towards it? Make it doable in 10 minutes.",
+        "Pick a moment that already happens daily, like after dinner or on the bus home.",
+        "Write it as: “When ___, I will ___.”",
+        "Try it for one week, then make the step a little bigger."
+      ]
+    },
+    {
+      "id": "setback-review",
+      "topic": "dreams",
+      "kicker": "Handle setbacks",
+      "title": "The “not yet” review",
+      "summary": "A rejection or bad result is information, not a verdict. Three questions help you use it.",
+      "minutes": 5,
+      "icon": "compass",
+      "tint": "sky",
+      "intro": "Most people who reach a goal were turned down along the way. What helps is how you look at it afterwards.",
+      "steps": [
+        "Name what happened in one plain sentence, without judging yourself.",
+        "What went better than you expected, even a little?",
+        "What is one thing you would do differently next time?",
+        "Add the word “yet” to your harshest thought: “I can’t do this… yet.”",
+        "Share the plan with one person who supports you."
+      ]
+    },
+    {
+      "id": "stay-safe",
+      "topic": "bullying",
+      "kicker": "Stay safe first",
+      "title": "What to do when it happens",
+      "summary": "Clear steps for online or in-person bullying: keep evidence, tell someone, and don’t face it alone.",
+      "minutes": 5,
+      "icon": "shield",
+      "tint": "peach",
+      "intro": "Being bullied is never your fault. You deserve help, and it works better when an adult knows.",
+      "steps": [
+        "If you are in danger right now, move to a safe place and call 999 (Police).",
+        "Online: don’t reply. Take screenshots with dates, then block and report the account.",
+        "Tell a trusted adult: a parent, teacher or school counsellor. Bring your screenshots.",
+        "Stay near friends in places where it tends to happen.",
+        "If it keeps happening, tell them again. You can also talk to mindline 1771 any time."
+      ]
+    },
+    {
+      "id": "grounding",
+      "topic": "bullying",
+      "kicker": "Ground yourself",
+      "title": "5-4-3-2-1 grounding",
+      "summary": "After a hard moment your mind may race. Use your five senses to come back to the present.",
+      "minutes": 3,
+      "icon": "leaf",
+      "tint": "mint",
+      "intro": "Grounding pulls your attention away from replaying what happened and back to where you are now.",
+      "steps": [
+        "Name 5 things you can see.",
+        "Name 4 things you can touch, and touch them.",
+        "Name 3 things you can hear.",
+        "Name 2 things you can smell.",
+        "Name 1 thing you can taste, or take a slow sip of water."
+      ]
+    },
+    {
+      "id": "name-it",
+      "topic": "breakups",
+      "kicker": "Let feelings move",
+      "title": "Name it to tame it",
+      "summary": "Putting feelings into words takes away some of their sting. Ten minutes with a pen is enough.",
+      "minutes": 5,
+      "icon": "pen",
+      "tint": "sky",
+      "intro": "After a breakup, feelings can be mixed: sad, angry, relieved, lonely. All of them make sense.",
+      "steps": [
+        "Set a timer for 10 minutes.",
+        "Write “Right now I feel…” and keep going without editing.",
+        "Circle the strongest feeling word on the page.",
+        "Write one kind thing you would say to a friend who felt that way.",
+        "Close the notebook and do something gentle: a walk, a shower, a song."
+      ]
+    },
+    {
+      "id": "routine-anchors",
+      "topic": "breakups",
+      "kicker": "Rebuild your routine",
+      "title": "Three daily anchors",
+      "summary": "When a relationship ends, days can lose their shape. Small anchors bring it back.",
+      "minutes": 4,
+      "icon": "sprout",
+      "tint": "lemon",
+      "intro": "You don’t need to feel better before you act. Small routines help the feelings settle over time.",
+      "steps": [
+        "Sleep: pick a regular bedtime and keep your phone out of reach in bed.",
+        "Move: a 15-minute walk counts.",
+        "Connect: message or see one person each day, even briefly.",
+        "Mute or archive their profile for now if checking it keeps hurting.",
+        "If weeks pass and you still can’t function day to day, talk to someone. Find Support lists free options."
+      ]
+    }
+  ]
+}

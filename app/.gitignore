@@ -1,0 +1,6 @@
+node_modules/
+dist/
+# Local database: holds aliases, points and reports. Never commit it.
+server/data/
+*.sqlite
+.env

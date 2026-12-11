@@ -1,0 +1,34 @@
+{
+  "name": "mindally-app",
+  "version": "0.1.0",
+  "private": true,
+  "description": "MindAlly: practise supporting a friend, together. Real two-device app (server + web client).",
+  "workspaces": [
+    "server",
+    "client"
+  ],
+  "scripts": {
+    "dev": "concurrently -n server,client -c green,cyan \"npm run dev -w server\" \"npm run dev -w client\"",
+    "build": "npm run build -w client",
+    "start": "npm run start -w server",
+    "test": "npm run test -w server",
+    "typecheck": "npm run typecheck -w server && npm run typecheck -w client",
+    "demo:seed": "npm run demo:seed -w server",
+    "demo:reset": "npm run demo:reset -w server --",
+    "demo:links": "npm run demo:links -w server --",
+    "demo:start": "npm run demo:start -w server",
+    "demo:load": "npm run demo:load -w server --",
+    "content:seed": "npm run content:seed -w server",
+    "partner": "npm run partner -w server --",
+    "hint:eval": "npm run hint:eval -w server"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  },
+  "overrides": {
+    "ws": "8.23.2"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

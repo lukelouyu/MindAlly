@@ -1,0 +1,9 @@
+{
+  "greetings": {
+    "morning": "Good morning. Ready for a quick check-in?",
+    "afternoon": "Take a breath. Ready for your next round?",
+    "evening": "Good evening. Ready for a quick check-in?",
+    "night": "It’s late. Go gently, and rest when you need to."
+  },
+  "profileNote": "Your alias is made up at random, so nobody can tell who you are. MindAlly never asks for your name, school or phone number."
+}

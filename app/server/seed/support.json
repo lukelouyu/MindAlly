@@ -1,0 +1,269 @@
+{
+  "checkedOn": "2026-12-10",
+  "crisis": [
+    {
+      "name": "National mindline 1771",
+      "detail": "24/7 · call, WhatsApp or webchat · trained counsellors",
+      "actions": [
+        {
+          "label": "Call 1771",
+          "href": "tel:1771"
+        },
+        {
+          "label": "WhatsApp 6669 1771",
+          "href": "https://wa.me/6566691771"
+        },
+        {
+          "label": "Webchat",
+          "href": "https://www.mindline.sg/"
+        }
+      ],
+      "source": "https://www.moh.gov.sg/newsroom/national-mindline-1771-to-provide--round-the-clock-support-for-mental-health/"
+    },
+    {
+      "name": "Samaritans of Singapore (SOS)",
+      "detail": "24-hour hotline · CareText on WhatsApp",
+      "actions": [
+        {
+          "label": "Call 1767",
+          "href": "tel:1767"
+        },
+        {
+          "label": "WhatsApp 9151 1767",
+          "href": "https://wa.me/6591511767"
+        }
+      ],
+      "source": "https://www.sos.org.sg/contact-us/"
+    }
+  ],
+  "services": [
+    {
+      "id": "chat-imh",
+      "name": "CHAT (IMH)",
+      "type": "pro",
+      "who": "Ages 16–30 living in Singapore",
+      "cost": "free",
+      "status": [
+        "jc",
+        "poly",
+        "uni",
+        "work"
+      ],
+      "area": [
+        "central"
+      ],
+      "inst": null,
+      "reach": "Confidential mental health check at *SCAPE, Orchard. Book on the CHAT site.",
+      "url": "https://www.nhghealth.com.sg/imh/chat",
+      "source": "https://www.nhghealth.com.sg/imh/chat/about-chat"
+    },
+    {
+      "id": "ec2",
+      "name": "eC2.sg (Fei Yue)",
+      "type": "pro",
+      "who": "Ages 12–25",
+      "cost": "free",
+      "status": [
+        "sec",
+        "jc",
+        "poly",
+        "uni",
+        "work"
+      ],
+      "area": [
+        "online"
+      ],
+      "inst": null,
+      "reach": "Quick Chat: a free one-to-one online screening chat. Check the site for hours.",
+      "url": "https://fycs.org/ec2-sg/",
+      "source": "https://fycs.org/ec2-sg/"
+    },
+    {
+      "id": "crest-youth",
+      "name": "CREST-Youth & ReConnect (Fei Yue)",
+      "type": "pro",
+      "who": "Ages 12–25",
+      "cost": "free",
+      "status": [
+        "sec",
+        "jc",
+        "poly",
+        "uni",
+        "work"
+      ],
+      "area": [
+        "island"
+      ],
+      "inst": null,
+      "reach": "Free individual counselling and group activities in the community.",
+      "url": "https://fycs.org/crest-youth-reconnect/",
+      "source": "https://fycs.org/crest-youth-reconnect/"
+    },
+    {
+      "id": "polyclinic",
+      "name": "Polyclinic doctor",
+      "type": "pro",
+      "who": "Anyone · first stop for subsidised care",
+      "cost": "paid",
+      "status": [
+        "sec",
+        "jc",
+        "poly",
+        "uni",
+        "work"
+      ],
+      "area": [
+        "island"
+      ],
+      "inst": null,
+      "reach": "Walk in. The doctor assesses and refers you on. Subsidies apply for eligible residents.",
+      "url": "https://www.aic.sg/care-services/mental-health-general-practitioner-partnership-polyclinic",
+      "source": "https://www.moh.gov.sg/seeking-healthcare/find-a-medical-facility/mental-health-services/primary-mental-healthcare-services"
+    },
+    {
+      "id": "school-counsellor",
+      "name": "Your school counsellor",
+      "type": "pro",
+      "who": "Students at your school",
+      "cost": "free",
+      "status": [
+        "sec",
+        "jc",
+        "poly"
+      ],
+      "area": [
+        "island"
+      ],
+      "inst": "school",
+      "reach": "Ask your form teacher or student services office to arrange a session.",
+      "url": "https://www.moh.gov.sg/newsroom/whole-of-society-efforts-to-support-mental-health-and-well-being-of-youths-in-singapore/",
+      "source": "https://www.moh.gov.sg/newsroom/whole-of-society-efforts-to-support-mental-health-and-well-being-of-youths-in-singapore/"
+    },
+    {
+      "id": "school-peers",
+      "name": "Your school’s peer supporters",
+      "type": "peer",
+      "who": "Students at your school or IHL",
+      "cost": "free",
+      "status": [
+        "sec",
+        "jc",
+        "poly",
+        "uni"
+      ],
+      "area": [
+        "island"
+      ],
+      "inst": "school",
+      "reach": "Trained student peer supporters. Ask your student services office how to reach them.",
+      "url": "https://www.moh.gov.sg/newsroom/whole-of-society-efforts-to-support-mental-health-and-well-being-of-youths-in-singapore/",
+      "source": "https://www.moh.gov.sg/newsroom/whole-of-society-efforts-to-support-mental-health-and-well-being-of-youths-in-singapore/"
+    },
+    {
+      "id": "nus-ucs",
+      "name": "NUS University Counselling Services",
+      "type": "pro",
+      "who": "Full-time NUS students",
+      "cost": "free",
+      "status": [
+        "uni"
+      ],
+      "area": [
+        "west"
+      ],
+      "inst": "NUS",
+      "reach": "By appointment. Request one online on the UCS page.",
+      "url": "https://nus.edu.sg/hwb/ucs",
+      "source": "https://nus.edu.sg/hwb/ucs"
+    },
+    {
+      "id": "nus-pss",
+      "name": "NUS Peer Student Supporters",
+      "type": "peer",
+      "who": "NUS students",
+      "cost": "free",
+      "status": [
+        "uni"
+      ],
+      "area": [
+        "west",
+        "online"
+      ],
+      "inst": "NUS",
+      "reach": "Talk to a trained student peer. Open “Peer Student Support” in the uNivUS app.",
+      "url": "https://nus.edu.sg/hwb/students/",
+      "source": "https://nus.edu.sg/hwb/students/"
+    },
+    {
+      "id": "nus-lifeline",
+      "name": "NUS Lifeline",
+      "type": "urgent",
+      "who": "NUS · 24-hour psychological emergencies",
+      "cost": "free",
+      "status": [
+        "uni"
+      ],
+      "area": [
+        "online"
+      ],
+      "inst": "NUS",
+      "reach": "Call 6516 7777 any time in a psychological emergency.",
+      "url": "https://nus.edu.sg/hwb/ucs",
+      "source": "https://nus.edu.sg/hwb/ucs"
+    },
+    {
+      "id": "ntu-ucc",
+      "name": "NTU University Counselling Centre",
+      "type": "pro",
+      "who": "NTU students",
+      "cost": "ask",
+      "status": [
+        "uni"
+      ],
+      "area": [
+        "west"
+      ],
+      "inst": "NTU",
+      "reach": "Book with a mental health practitioner using the online form.",
+      "url": "https://www.ntu.edu.sg/life-at-ntu/student-life/student-well-being",
+      "source": "https://ntu.edu.sg/life-at-ntu/student-life/ntu-wellbeing/student-well-being/student-counselling"
+    },
+    {
+      "id": "well-being-circles",
+      "name": "Well-Being Circles",
+      "type": "circle",
+      "who": "Young adults and community members",
+      "cost": "free",
+      "status": [
+        "jc",
+        "poly",
+        "uni",
+        "work"
+      ],
+      "area": [
+        "island"
+      ],
+      "inst": null,
+      "reach": "Community peer-support circles that build well-being skills together.",
+      "url": "https://www.nyc.gov.sg/newsroom/looping-through-mental-challenges-with-well-being-circles-programme/",
+      "source": "https://www.moh.gov.sg/newsroom/whole-of-society-efforts-to-support-mental-health-and-well-being-of-youths-in-singapore/"
+    },
+    {
+      "id": "mindline-at-work",
+      "name": "mindline at work",
+      "type": "self",
+      "who": "Working adults",
+      "cost": "free",
+      "status": [
+        "work"
+      ],
+      "area": [
+        "online"
+      ],
+      "inst": null,
+      "reach": "Free self-guided tools and local support resources for stress at work.",
+      "url": "https://mindline.sg/workspace",
+      "source": "https://www.hpb.gov.sg/workplace/workplace-outreach-wellness-programme/mindline-at-work"
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!--
+    MindAlly app icon (master). Deep green tile with a soft light from the top-left, like the
+    Home header. A lighter green semicircle rises from the bottom: the same dome the opening
+    animation settles into. On top, the brand mark: a cream heart with a check (Icon "heart"),
+    and the lime spark used for streaks.
+    PNG sizes in this folder are rendered from icon-full.svg (square, no rounded corners),
+    because iOS and Android apply their own corner mask.
+  -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1b5f4a"/>
+      <stop offset="1" stop-color="#0d2e24"/>
+    </linearGradient>
+    <radialGradient id="glow" cx=".18" cy=".1" r=".75">
+      <stop offset="0" stop-color="#fff" stop-opacity=".14"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <rect width="512" height="512" rx="112" fill="url(#glow)"/>
+  <!-- Rising semicircle (clipped by the tile's rounded corners). -->
+  <clipPath id="tile"><rect width="512" height="512" rx="112"/></clipPath>
+  <g clip-path="url(#tile)">
+    <path d="M36 512a220 220 0 0 1 440 0z" fill="#2a7a5f" opacity=".55"/>
+  </g>
+  <!-- Heart with check: the 24px brand icon scaled up 17x around the tile's centre. -->
+  <g transform="translate(256 258) scale(17) translate(-12 -13)" fill="none" stroke="#f5f1e8"
+     stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>
+    <path d="M8.6 11.4l2.1 2 4.7-4.4" stroke="#d9e8a0"/>
+  </g>
+  <!-- Spark -->
+  <path d="M392 88l11 31 31 11-31 11-11 31-11-31-31-11 31-11z" fill="#d9e8a0"/>
+</svg>

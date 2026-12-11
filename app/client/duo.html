@@ -1,0 +1,62 @@
+<!doctype html>
+<!--
+  Two-learner simulator, for development only (Vite serves it with `npm run dev`; it is not part
+  of the production build). Two copies of the app run side by side, each with its own anonymous
+  identity (?slot=a and ?slot=b in api.ts), so they can pair and practise with each other.
+  Open http://localhost:5173/duo.html
+-->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MindAlly · two learners</title>
+    <style>
+      :root { --green: #154734; --cream: #f6f3ec; --ink: #1d2b24; --muted: #5d6b63; }
+      * { box-sizing: border-box; }
+      body { margin: 0; min-height: 100vh; background: var(--green); color: #fff; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; }
+      header { padding: 14px 20px 6px; text-align: center; }
+      h1 { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: -0.2px; }
+      header p { margin: 6px auto 0; max-width: 760px; font-size: 13px; line-height: 1.45; opacity: 0.85; }
+      main { display: flex; flex-wrap: wrap; justify-content: center; gap: 28px; padding: 12px 16px 24px; }
+      .learner { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+      .bar { display: flex; align-items: center; gap: 8px; width: 100%; }
+      .bar b { flex: 1; font-size: 14px; }
+      .bar button { border: 1px solid rgba(255, 255, 255, 0.35); background: transparent; color: #fff; border-radius: 999px; padding: 5px 12px; font: 600 12.5px system-ui, sans-serif; cursor: pointer; }
+      .bar button:hover { background: rgba(255, 255, 255, 0.12); }
+      .phone { width: 390px; max-width: calc(100vw - 32px); height: min(844px, calc(100vh - 130px)); min-height: 560px; border: 10px solid #0d2a1f; border-radius: 36px; overflow: hidden; background: var(--cream); box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35); }
+      iframe { display: block; width: 100%; height: 100%; border: 0; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>MindAlly · two learners</h1>
+      <p>Each phone is a separate learner with its own alias. Friend Mode: Learner A creates a room and Learner B enters the code. Random Mode: both tap <b>Find a partner</b> with the same round length.</p>
+    </header>
+    <main>
+      <section class="learner" data-slot="a">
+        <div class="bar"><b>Learner A</b><button data-act="home">Home</button><button data-act="reload">Reload</button><button data-act="new">New identity</button></div>
+        <div class="phone"><iframe title="Learner A" src="/?slot=a#/"></iframe></div>
+      </section>
+      <section class="learner" data-slot="b">
+        <div class="bar"><b>Learner B</b><button data-act="home">Home</button><button data-act="reload">Reload</button><button data-act="new">New identity</button></div>
+        <div class="phone"><iframe title="Learner B" src="/?slot=b#/"></iframe></div>
+      </section>
+    </main>
+    <script>
+      // Buttons above each phone. Both frames are on this page's address, so the page may reach in.
+      for (const section of document.querySelectorAll('.learner')) {
+        const frame = section.querySelector('iframe');
+        const slot = section.dataset.slot;
+        section.querySelector('.bar').addEventListener('click', (event) => {
+          const act = event.target.closest('button')?.dataset.act;
+          if (!act) return;
+          if (act === 'new') {
+            if (!confirm(`Start Learner ${slot.toUpperCase()} as a brand-new learner? The current one's alias and points stay in the database but this phone forgets them.`)) return;
+            try { frame.contentWindow.localStorage.removeItem(`mindally.token.${slot}`); } catch {}
+          }
+          frame.src = act === 'reload' ? frame.src : `/?slot=${slot}&t=${Date.now()}#/`;
+        });
+      }
+    </script>
+  </body>
+</html>

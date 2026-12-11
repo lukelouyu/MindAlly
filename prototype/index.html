@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MindAlly · Prototype simulator</title>
+  <link rel="stylesheet" href="styles.css?v=6">
+</head>
+<body>
+  <!--
+    The stage is a fixed 1920x1080 canvas (video size). app.js scales it to fit the window.
+    Two phones: left = C1 (Ari, Listener in round 1), right = C2 (partner, Talker in round 1).
+    Open with ?demo=1 to play the scripted walkthrough (parts 1–5, about 78 s).
+  -->
+  <div id="stage">
+    <div class="phone-col">
+      <div class="phone-label"><span class="who">C1</span> Ari's phone</div>
+      <div class="phone" id="phone-a"><div class="screen"></div></div>
+    </div>
+
+    <div class="centre">
+      <div class="brand">
+        <svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" fill="none" stroke="#D9E8A0" stroke-width="1.8" stroke-linejoin="round"/><path d="M8.5 11.5l2.2 2 4.8-4.5" fill="none" stroke="#D9E8A0" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span>MindAlly</span>
+        <em>Prototype</em>
+      </div>
+      <div class="slide-no" id="slide-no">Functions 1 &amp; 2 · Safety</div>
+      <h1 id="slide-title">Follow Ari through the app</h1>
+      <ol class="steps" id="steps"></ol>
+      <div class="caption" id="caption">Two learners practise a fictional check-in.</div>
+      <!-- Presenter controls: each link reloads the page in a known state. Hidden while recording. -->
+      <nav class="controls">
+        <a class="main" href="?demo=1">▶ Play demo</a>
+        <a href="?demo=1&amp;from=2">2 Hints</a>
+        <a href="?demo=1&amp;from=3">3 Safety</a>
+        <a href="?demo=1&amp;from=4">4 Debrief</a>
+        <a href="?demo=1&amp;from=5">5 Find Support</a>
+        <a href="?reset=1">↺ Restart (tap it yourself)</a>
+        <a href="?layout=corner&amp;demo=1">Corner view</a>
+      </nav>
+      <div class="foot">Fictional scenario · mock chat · AI hint and filter are rule-based mocks · real support listings</div>
+    </div>
+
+    <div class="phone-col">
+      <div class="phone-label"><span class="who">C2</span> Partner's phone</div>
+      <div class="phone" id="phone-b"><div class="screen"></div></div>
+    </div>
+  </div>
+
+  <script src="support-data.js?v=6"></script>
+  <script src="safety.js?v=6"></script>
+  <script src="app.js?v=6"></script>
+</body>
+</html>

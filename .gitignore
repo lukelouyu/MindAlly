@@ -1,0 +1,16 @@
+# Dependencies and build output (recreate with npm ci and npm run build in app/)
+node_modules/
+dist/
+
+# Secrets: the Anthropic API key lives in app/.env and must never be committed
+.env
+
+# Local databases hold learners' aliases, points and reports, so they stay on this machine
+*.sqlite
+*.sqlite3
+*.sqlite-shm
+*.sqlite-wal
+app/server/data/
+
+# Recorded demo videos and screenshots (about 1.6 GB; prototype/tools regenerates them)
+prototype/out/

@@ -1,0 +1,601 @@
+/*
+ * App layout on top of prototype.css.
+ *
+ * The prototype draws a fixed 390 x 844 phone screen. On a real phone the app fills the whole
+ * screen instead; on a laptop it shows as a phone-sized column on the dark green stage from the
+ * demo video, so it still looks like the slides.
+ */
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--cream); color: var(--green-ink); -webkit-text-size-adjust: 100%; }
+button, textarea, input { font: inherit; color: inherit; }
+img { max-width: 100%; }
+:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+
+/* One screen = one phone display. Sheets and overlays are positioned inside it. */
+.screen {
+  position: relative; overflow: hidden;
+  width: 100%; height: 100dvh; margin: 0 auto;
+  background: var(--cream); color: var(--green-ink);
+}
+/* Tall content scrolls inside the screen, so the bottom links stay put like on the slides. */
+.body { overflow-y: auto; scrollbar-width: none; }
+/* Never squash a block to fit a short screen: the page scrolls instead. Without this, flex
+   shrinks fixed-height parts (the duration gauge, cards) until they collide with their
+   neighbours. Only the chat message list may shrink (to a floor set in the Practice block),
+   because it scrolls itself. */
+.body > * { flex-shrink: 0; }
+.body > .chat-msgs { flex: 1 1 0; }
+.view > .topbar, .view > .links { flex-shrink: 0; }
+.body::-webkit-scrollbar { display: none; }
+
+/* The prototype's status bar gave screens their top spacing. Real phones show their own status
+   bar, so add the same space here, plus the notch area on phones that have one. */
+.topbar { padding-top: calc(18px + env(safe-area-inset-top)); }
+.home-head { padding-top: calc(16px + env(safe-area-inset-top)); }
+.links { padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+
+/* Laptop and tablet: phone-sized column on the green stage from the demo video. */
+@media (min-width: 560px) {
+  body {
+    background:
+      radial-gradient(900px 600px at 50% 40%, #1a5a47 0%, transparent 70%),
+      linear-gradient(160deg, #134a3a 0%, #0d2e24 100%) fixed;
+    display: grid; place-items: center; min-height: 100dvh;
+  }
+  .screen {
+    width: 414px; height: min(868px, calc(100dvh - 48px));
+    border-radius: 46px; box-shadow: 0 30px 80px rgba(0, 0, 0, .45), 0 0 0 12px #0a0f0d;
+  }
+}
+
+/* ---------- Page padding ----------
+   20px on every screen, so headers, cards and buttons share the same left and right edges.
+   (The prototype used 24px; changed after layout review on 11 Dec.) */
+.body { padding: 0 20px; }
+.topbar { padding-left: 20px; padding-right: 20px; }
+.home-brand, .home-hello { padding-left: 20px; padding-right: 20px; }
+/* Long generated aliases ("Thoughtful Kingfisher") wrap instead of overflowing. */
+.home-hello { overflow-wrap: anywhere; line-height: 1.1; }
+
+/* ---------- Find Support ----------
+   Urgent-help bar, one row of filter chips, then the results, 16px apart. Calm cards: a thin
+   border, a small coloured dot for the type, the whole card opens the official page. */
+.guide { display: flex; flex-direction: column; gap: 16px; padding: 4px 0 24px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.text-btn { background: none; border: 0; padding: 6px 2px; font: inherit; font-size: 14px; font-weight: 700; color: #154734; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+
+/* 1. Urgent help: one slim bar; the lines open underneath. */
+.urgent { background: #fcefec; border: 1px solid #f1d5cf; border-radius: 16px; overflow: hidden; }
+.urgent-bar {
+  display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 14px 10px 10px;
+  background: none; border: 0; font: inherit; color: inherit; text-align: left; cursor: pointer;
+}
+.urgent-ic { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: #a3291e; color: #fff; }
+.urgent-txt { flex: 1; min-width: 0; }
+.urgent-txt b { display: block; font-size: 15.5px; color: #7d1f16; line-height: 1.25; }
+.urgent-txt small { display: block; font-size: 13px; color: var(--muted); margin-top: 1px; }
+.urgent-chev { flex: none; color: #7d1f16; display: grid; transition: transform .2s ease; }
+.urgent.open .urgent-chev { transform: rotate(180deg); }
+.urgent-lines { padding: 2px 14px 12px; }
+.uline { padding: 10px 0; border-top: 1px solid #f1d5cf; }
+.uline b { display: block; font-size: 15px; line-height: 1.3; }
+.uline small { display: block; font-size: 13px; color: var(--muted); margin-top: 2px; line-height: 1.4; }
+.uline-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.uline-acts a {
+  display: inline-flex; align-items: center; min-height: 34px; padding: 0 14px; border-radius: 999px;
+  background: #fff; border: 1.5px solid #e6b3a9; color: #8a2117; font-size: 13.5px; font-weight: 700; text-decoration: none;
+}
+.urgent-995 { margin: 4px 0 0; padding-top: 10px; border-top: 1px solid #f1d5cf; font-size: 13px; font-weight: 700; color: #7d1f16; }
+
+/* 2. Filter chips: a 2 x 2 grid of equal chips, so all four always fit the screen at any size.
+   A long chosen value is shortened with … inside its chip. A set chip turns green. */
+.fbar { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.fchip {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; white-space: nowrap;
+  height: 40px; padding: 0 12px 0 16px; border-radius: 999px; cursor: pointer;
+  border: 1.5px solid var(--sage-2); background: #fff; color: var(--green-ink); font: inherit; font-size: 14px; font-weight: 700;
+}
+.fchip-txt { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.fchip svg { flex: none; opacity: .7; }
+.fchip.on { background: #154734; border-color: #154734; color: #fff; }
+.fchip.on svg { opacity: 1; }
+.fsheet-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.fsheet-head h3 { margin: 0; font-size: 20px; }
+.opts { background: #fff; border-radius: 16px; border: 1px solid #e3eae5; overflow: hidden; }
+.opt {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 50px;
+  padding: 0 16px; background: none; border: 0; border-top: 1px solid #edf1ee; font: inherit; font-size: 15.5px;
+  font-weight: 600; color: inherit; text-align: left; cursor: pointer;
+}
+.opt:first-child { border-top: 0; }
+.opt.on { font-weight: 800; color: #154734; }
+.opt.on svg { flex: none; width: 22px; height: 22px; padding: 4px; border-radius: 50%; background: #154734; box-sizing: border-box; }
+
+/* 3. Results. */
+.results { display: flex; flex-direction: column; gap: 12px; }
+.results-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 32px; }
+.results .count { margin: 0; font-size: 14px; font-weight: 700; color: var(--green-ink); }
+.results .srcnote { margin: 4px 0 0; }
+.svc-item {
+  position: relative; background: #fff; border: 1px solid #e3eae5; border-radius: 16px; padding: 14px 16px 16px;
+  box-shadow: 0 1px 2px rgba(18, 56, 44, .05); transition: border-color .15s ease, box-shadow .15s ease, transform .12s ease;
+}
+.svc-item:active { transform: scale(.99); }
+.svc-item:focus-within { border-color: #154734; }
+.svc-head { display: flex; align-items: flex-start; gap: 12px; }
+.svc-head-txt { flex: 1; min-width: 0; }
+.svc-meta { display: flex; align-items: center; gap: 8px; padding-top: 2px; font-size: 13px; font-weight: 600; color: var(--muted); line-height: 1.35; }
+.svc-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--tc); }
+.svc-name { margin: 6px 0 0; font-size: 17px; line-height: 1.3; overflow-wrap: anywhere; }
+.svc-link { color: var(--green-ink); text-decoration: none; outline: none; }
+.svc-link::after { content: ''; position: absolute; inset: 0; border-radius: inherit; } /* the whole card is the link */
+.svc-who { margin: 2px 0 0; font-size: 14px; color: var(--muted); line-height: 1.4; }
+.svc-reach { margin: 8px 0 0; font-size: 14.5px; line-height: 1.5; overflow-wrap: anywhere; }
+.svc-go { display: inline-block; margin-top: 10px; font-size: 14px; font-weight: 700; color: #154734; }
+.svc-share {
+  position: relative; z-index: 1; flex: none; margin: -4px -6px 0 0; width: 36px; height: 36px; border-radius: 50%;
+  display: grid; place-items: center; border: 0; background: var(--sage); color: #154734; cursor: pointer;
+  transition: background .15s ease;
+}
+.svc-share:disabled { opacity: .5; cursor: default; }
+.svc-share:focus-visible { outline: 3px solid rgba(21, 71, 52, .35); outline-offset: 2px; }
+
+/* ---------- Primary button (Let's practise, Find a partner, I agree…) ----------
+   52px tall, softly rounded rather than a full pill, 16px semibold text, 20px icon with a
+   10px gap, a soft shadow, darker on hover and press, and a slight shrink when tapped. */
+.btn.primary {
+  height: auto; min-height: 52px; padding: 14px 24px; border-radius: 14px;
+  font-size: 16px; font-weight: 600; letter-spacing: .01em; gap: 10px;
+  box-shadow: 0 4px 12px rgba(21, 71, 52, .22);
+}
+.btn.primary svg { width: 20px; height: 20px; flex: none; }
+.btn.primary:active:not(:disabled) { background: #0f3d30; transform: scale(.98); box-shadow: 0 2px 6px rgba(21, 71, 52, .22); }
+.btn.primary:disabled, .btn.primary.waiting { box-shadow: none; }
+
+/* ---------- Hover feedback (mouse and trackpad only; phones use the :active press) ---------- */
+@media (hover: hover) {
+  .btn.primary:hover:not(:disabled) { background: #0f3d30; }
+  .btn:not(.primary):hover:not(:disabled) { background: var(--sage); }
+  .icon-btn:hover, .navrow .ic:hover { background: var(--sage-2); }
+  .navrow:hover .chev { transform: translateX(3px); }
+  .chev { transition: transform .15s ease; }
+  .fchip:hover:not(.on) { border-color: var(--line); }
+  .opt:hover:not(.on) { background: #f6f9f6; }
+  .svc-item:hover { border-color: var(--sage-2); box-shadow: 0 4px 14px rgba(18, 56, 44, .08); }
+  .svc-item:hover .svc-go { text-decoration: underline; text-underline-offset: 3px; }
+  .svc-share:hover:not(:disabled) { background: var(--sage-2); }
+  .urgent-bar:hover .urgent-txt b { text-decoration: underline; text-underline-offset: 3px; }
+  .uline-acts a:hover { background: #fbe7e3; }
+  .links button:hover:not(.decline) { text-decoration: underline; }
+}
+.screen button:active { transform: scale(.96); }
+.screen button, .screen a { transition: transform .12s ease, background .2s, color .2s, border-color .2s; }
+
+/* ---------- Toast: short confirmation after an action ("Link copied") ---------- */
+.toast {
+  position: absolute; left: 20px; right: 20px; bottom: calc(24px + env(safe-area-inset-bottom)); z-index: 30;
+  background: var(--green-ink); color: #fff; border-radius: 12px; padding: 12px 16px;
+  font-size: 14px; font-weight: 700; text-align: center; box-shadow: 0 8px 24px rgba(0, 0, 0, .2);
+  animation: toastIn .25s ease;
+}
+.toast.error { background: var(--red); }
+@keyframes toastIn { from { opacity: 0; transform: translateY(10px); } }
+
+/* Respect "reduce motion" in the phone's accessibility settings. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}
+
+/* ---------- Sheets (bottom panels), as in the prototype's sheet() ---------- */
+.sheet-wrap { position: absolute; inset: 0; z-index: 20; }
+.sheet { padding-bottom: calc(30px + env(safe-area-inset-bottom)); max-height: 88%; overflow-y: auto; }
+
+/* ---------- Small additions the prototype did not need ---------- */
+.home-alias-note { font-size: 12.5px; opacity: .75; padding: 6px 24px 0; }
+.err {
+  background: #fbe7e3; color: var(--red); border-radius: 12px; padding: 10px 14px; margin: 12px 0 0;
+  font-size: 14px; display: flex; justify-content: space-between; align-items: center; gap: 10px;
+}
+.err button { background: var(--red); color: #fff; border: 0; border-radius: 8px; padding: 6px 12px; font-weight: 700; cursor: pointer; flex: none; }
+.loading { color: var(--muted); font-size: 14px; padding: 12px 0; }
+
+/* ---------- Practice (Pairing, rounds, Debrief) ----------
+   Most styles come from prototype.css. These rules only fit them to a real, scrolling screen. */
+.practice-body { padding-bottom: 8px; }
+.grow { flex: 1; min-height: 12px; } /* pushes the main button to the bottom, like the prototype */
+.pair-actions { display: grid; gap: 10px; margin-top: 16px; }
+/* Duration dial: drag or tap the arc (5–10 minutes), or use the − / + buttons under its ends.
+   The arc is 280 x 150 SVG units, centred; its ends sit 96 units either side of the middle. */
+.gauge.dial { height: 196px; margin-bottom: 8px; }
+.dial-face { position: absolute; top: 0; left: calc(50% - 140px); width: 280px; height: 150px; border-radius: 16px; outline: none; }
+.dial-face:focus-visible { box-shadow: 0 0 0 3px rgba(21, 71, 52, .3); }
+.dial-face svg { position: absolute; top: 0; left: 0; overflow: visible; touch-action: none; cursor: pointer; }
+.dial-track, .dial-fill { fill: none; stroke-width: 10; stroke-linecap: round; }
+.dial-track { stroke: #d6e2d8; }
+.dial-fill { stroke: #154734; }
+.dial-dot { fill: #fff; stroke: #154734; stroke-width: 4; filter: drop-shadow(0 1px 2px rgba(21, 71, 52, .3)); }
+.dial-face .val { pointer-events: none; }
+.dial-step {
+  position: absolute; top: 158px; width: 38px; height: 38px; border-radius: 50%; border: 0;
+  display: grid; place-items: center; background: var(--sage); color: #154734;
+  font-family: inherit; font-size: 24px; font-weight: 700; line-height: 1; padding: 0 0 2px;
+  cursor: pointer; transition: background .15s ease, transform .12s ease;
+}
+.dial-step.less { left: calc(50% - 96px - 19px); }
+.dial-step.more { left: calc(50% + 96px - 19px); }
+.dial-step:hover:not(:disabled) { background: var(--sage-2); }
+.dial-step:active:not(:disabled) { transform: scale(.94); }
+.dial-step:disabled { opacity: .4; cursor: default; }
+.dial-step:focus-visible { outline: 3px solid rgba(21, 71, 52, .35); outline-offset: 2px; }
+.gauge { margin-bottom: 10px; }
+/* Duration readout: number and unit as one centred unit inside the ring, plain typography.
+   The arc's inner space runs from y=44 (top of the ring) to y=140 (its ends); the unit's middle
+   sits at about y=104, so it clears the ring on every side. */
+.gauge .val {
+  top: 76px; left: 0; right: 0; margin: 0 auto;
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+}
+.gauge .val b { background: none; padding: 0; font-size: 44px; line-height: 1; font-weight: 800; letter-spacing: -.5px; }
+.gauge .val span { font-size: 13px; line-height: 1; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; color: var(--muted); }
+
+/* Quick safety check: three tappable promise cards, each the rule and its tick in one. */
+.safety-h1 { margin-bottom: 4px; }
+.safety-intro { margin: 0 0 14px; font-size: 15px; line-height: 1.45; color: var(--muted); }
+.promises { display: flex; flex-direction: column; gap: 10px; }
+.promise {
+  display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px 16px;
+  text-align: left; font: inherit; color: inherit; cursor: pointer;
+  background: #fff; border: 2px solid transparent; border-radius: 16px; box-shadow: 0 1px 0 var(--sage-2);
+  transition: border-color .18s ease, background .18s ease, transform .12s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.promise:active { transform: scale(.98); }
+.promise:focus-visible { outline: 3px solid rgba(21, 71, 52, .35); outline-offset: 2px; }
+.promise.on { border-color: #154734; background: #f8fbf8; }
+.promise-ic {
+  flex: none; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center;
+  background: var(--sage); color: #154734; transition: background .18s ease, color .18s ease;
+}
+.promise.on .promise-ic { background: #154734; color: #fff; }
+.promise-txt { flex: 1; min-width: 0; }
+.promise-txt b { display: block; font-size: 16px; line-height: 1.25; }
+.promise-txt span { display: block; margin-top: 3px; font-size: 13.5px; line-height: 1.45; color: var(--muted); }
+.promise-box {
+  flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
+  border: 2px solid #9fb2a7; transition: background .18s ease, border-color .18s ease;
+}
+.promise-box svg { transform: scale(0); transition: transform .24s cubic-bezier(.3, 1.6, .5, 1); }
+.promise.on .promise-box { background: #154734; border-color: #154734; }
+.promise.on .promise-box svg { transform: scale(1); }
+.safety-ai { display: flex; gap: 8px; align-items: flex-start; margin: 12px 2px 0; font-size: 13px; line-height: 1.45; color: var(--muted); }
+.safety-ai svg { flex: none; margin-top: 1px; }
+.btn.agree { margin-top: 18px; transition: background .2s ease, opacity .2s ease, transform .2s ease; }
+.btn.agree:disabled { font-size: 15px; font-weight: 700; }
+.btn.agree.ready { background: #154734; border-color: #154734; animation: agree-pop .36s ease; }
+@keyframes agree-pop { 0% { transform: scale(1); } 45% { transform: scale(1.03); } 100% { transform: scale(1); } }
+@media (hover: hover) { .promise:hover:not(.on) { border-color: var(--sage-2); } }
+@media (prefers-reduced-motion: reduce) {
+  .promise, .promise-box svg, .btn.agree { transition: none; }
+  .btn.agree.ready { animation: none; }
+}
+
+/* Gaps that used to be spacer divs. */
+.myrole + .note { margin-top: 12px; }
+.cpair + .ready-state, .cpair + .btn { margin-top: 14px; }
+
+/* A guaranteed gap above the main button on screens whose middle grows (waiting, swap). */
+.wait + .btn, .swap + .btn, .wait + .row2b { margin-top: 12px; }
+
+/* Role cards: the picture sits fully inside the card, clear of the role name. */
+.role img { width: 60px; height: 60px; top: 8px; right: 8px; }
+.role b { position: relative; }
+/* Narrow phones (under 360px): the role pictures shrink so "Listener" / "Talker" never run
+   underneath them. */
+@media (max-width: 359px) {
+  .role img { width: 46px; height: 46px; top: 15px; right: 6px; }
+  .role b { font-size: 16px; }
+}
+.paired { margin: -4px 0 12px; font-size: 14.5px; color: var(--muted); }
+.paired b { color: var(--green-ink); }
+a.btn { text-decoration: none; color: inherit; }
+a.btn.primary { color: #fff; }
+
+/* Chat: the page stays still and only the messages scroll, so the composer never moves away. */
+.chat-h1 { margin: 10px 0 6px; }
+.chat-msgs { overflow-y: auto; min-height: 0; padding-bottom: 6px; scrollbar-width: none; }
+.chat-msgs::-webkit-scrollbar { display: none; }
+.chat-msgs .txt { overflow-wrap: anywhere; white-space: pre-wrap; }
+/* The message list always keeps room for a few messages. When a short screen can't fit
+   it plus the hint and composer, the whole column scrolls instead of squashing the list. */
+.chat-body { overflow-y: auto; }
+.body > .chat-msgs { min-height: 140px; }
+.rolepill { white-space: nowrap; }
+/* Bottom links: each label stays on one line. */
+.links button { white-space: nowrap; }
+@media (max-width: 359px) {
+  /* "Your conversation" and the role pill can't share a line: the pill sits under the title. */
+  .chat-h1 .rolepill { display: table; margin: 6px 0 0; }
+  .links { padding-left: 10px; padding-right: 10px; font-size: 14px; }
+  .links button { gap: 5px; }
+  .decline { padding: 10px 12px !important; }
+}
+/* Short screens: the idle hint line is hidden (the button says it all), giving the chat room. */
+@media (max-height: 700px) {
+  .hint .hint-idle { display: none; }
+  .hint { padding: 8px 12px; }
+}
+.chat-empty { margin: auto 0; text-align: center; color: var(--muted); font-size: 14.5px; line-height: 1.45; padding: 0 12px; }
+.hint .use:disabled { opacity: .6; cursor: default; }
+.send:disabled { cursor: default; }
+.composer { flex: none; }
+.composer textarea { min-width: 0; }
+.filter-x { background: none; border: 0; font-size: 20px; line-height: 1; cursor: pointer; color: var(--muted); padding: 0 4px; }
+
+/* Debrief */
+.choice2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.choice2 .btn { height: 48px; }
+.choice2 .btn.on { background: var(--green); border-color: var(--green); color: #fff; }
+.fine-note { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
+.pts .fine { align-self: center; }
+
+/* Paused */
+.crisis.wait { flex: 0 0 auto; padding: 24px 0 18px; }
+
+/* ---------- Home (11 Dec redesign) ----------
+   The green header lives inside the scrolling column, so it scrolls away with the page.
+   No sticky or fixed parts, so nothing can overlap or leave green fragments behind. */
+.home-scroll { padding: 0; }
+.home-head, .home-main { flex-shrink: 0; }
+.home-head { padding-top: calc(10px + env(safe-area-inset-top)); padding-bottom: 30px; }
+h1.home-hello { margin: 0; padding-top: 0; font-size: 40px; }
+
+/* ---------- Living header (useHomeHeader.ts) ----------
+   Variables set on .home-view each frame: --pull (px of stretch), --prog (0–1 towards the refresh
+   mark), --p (0–1 scroll collapse), --hh (header height) and --r (collapse distance).
+   Everything that moves is a transform, so it runs on the GPU. */
+.home-view { --pull: 0; --prog: 0; --p: 0; --hh: 106; --r: 50; }
+.home-scroll { overscroll-behavior-y: contain; } /* no browser pull-to-refresh on top of ours */
+.home-head { position: relative; isolation: isolate; background: none; border-radius: 0; }
+.home-view.ptr-mouse, .home-view.ptr-mouse * { user-select: none; cursor: grabbing; } /* mouse pull in progress */
+
+/* The green dome. It stretches downwards from its top edge as you pull (a taller dome means a
+   deeper curve), and its curve flattens as the page scrolls into the slim bar. */
+.home-head-bg {
+  position: absolute; inset: 0; z-index: -1; background: var(--green);
+  transform-origin: top center; transform: scaleY(calc(1 + (var(--pull) + var(--pulse) * 7) / var(--hh)));
+  border-radius: 0 0 50% 50% / 0 0 calc(34px * (1 - var(--p))) calc(34px * (1 - var(--p)));
+}
+/* The greeting drifts down a little with the pull, and on scroll it rises more slowly than the
+   page, shrinks and fades just as the slim bar fades in. */
+.home-hello-wrap { transform: translateY(calc(var(--pull) * .3px)); }
+.home-hello {
+  transform-origin: left bottom;
+  transform: translateY(calc(var(--p) * var(--r) * .45px)) scale(calc(1 - var(--p) * .18));
+  opacity: calc(1 - var(--p) * 1.5);
+}
+/* While pulling or springing back, the page content slides down with the dome. */
+.home-view.ptr-active .home-main { transform: translateY(calc(var(--pull) * 1px)); }
+
+/* Spring back with a little overshoot; no easing while the finger is down, so it tracks 1:1. */
+.home-view:not(.ptr-drag) .home-head-bg,
+.home-view:not(.ptr-drag) .home-hello-wrap,
+.home-view:not(.ptr-drag) .ptr-in,
+.home-view.ptr-active:not(.ptr-drag) .home-main { transition: transform .62s cubic-bezier(.34, 1.45, .64, 1), opacity .3s ease; }
+
+/* Pull indicator, centred in the green band the pull reveals under the header. */
+.ptr { position: absolute; left: 0; right: 0; top: 100%; height: 0; display: flex; justify-content: center; align-items: flex-start; pointer-events: none; color: #fff; }
+.ptr-in > * { flex: none; } /* the band is 0px tall: never squash the ring and text into each other */
+.ptr-in {
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  transform: translateY(calc(var(--pull) * .5px - 26px));
+  opacity: clamp(0, calc((var(--pull) - 16) / 34), 1);
+}
+/* The words fade in only once the green band is tall enough to hold them; the ring comes first. */
+.ptr-text { opacity: clamp(0, calc((var(--pull) - 44) / 16), 1); font-size: 13px; font-weight: 700; letter-spacing: .2px; white-space: nowrap; }
+.ptr-ring { display: block; transform: rotate(-90deg); }
+.ptr-track, .ptr-arc { fill: none; stroke-width: 2.5; }
+.ptr-track { stroke: rgba(255, 255, 255, .25); }
+.ptr-arc { stroke: #fff; stroke-linecap: round; stroke-dasharray: 56.55; stroke-dashoffset: calc(56.55 * (1 - var(--prog))); }
+.ptr-refreshing .ptr-ring { animation: ptr-spin .9s linear infinite; }
+.ptr-refreshing .ptr-arc { stroke-dashoffset: 40; }
+@keyframes ptr-spin { from { transform: rotate(-90deg); } to { transform: rotate(270deg); } }
+.ptr-ok { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, .22); animation: ptr-pop .3s cubic-bezier(.34, 1.6, .64, 1); }
+@keyframes ptr-pop { from { transform: scale(.4); } to { transform: scale(1); } }
+
+/* Slim bar: fades in as the big greeting fades out, so one of the two is always readable. */
+.home-bar {
+  position: absolute; top: 0; left: 0; right: 0; z-index: 3;
+  height: calc(64px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 20px 0;
+  display: flex; align-items: center; background: var(--green); color: #fff;
+  font-size: 18px; font-weight: 800; letter-spacing: -.2px; pointer-events: none;
+  opacity: clamp(0, calc((var(--p) - .4) / .35), 1); /* cross-fades with the greeting */
+  box-shadow: 0 4px 14px rgba(13, 40, 30, calc(var(--p) * .16));
+}
+.home-bar span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Texture: a soft light from the top-left and a deeper shade low on the right, plus a very faint
+   grain, so the green feels like a surface rather than a flat block. The opening splash uses the
+   same surface, so it lands on the header without a visible change. */
+.home-head-bg, .splash-bg {
+  background:
+    radial-gradient(120% 90% at 10% -10%, rgba(255, 255, 255, .09), transparent 55%),
+    radial-gradient(90% 80% at 105% 115%, rgba(4, 26, 18, .38), transparent 60%),
+    var(--green);
+}
+.home-head-bg::after, .splash-bg::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; opacity: .09; mix-blend-mode: soft-light; pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* While refreshing, the curved edge breathes gently (a few px deeper and back). */
+@property --pulse { syntax: '<number>'; inherits: false; initial-value: 0; }
+.home-view.is-refreshing .home-head-bg { animation: head-pulse 1.4s ease-in-out infinite; }
+@keyframes head-pulse { 50% { --pulse: 1; } }
+
+/* Top row inside the header: streak on the left, profile on the right. Both fade out quickly
+   on scroll, before the greeting does. */
+.home-util {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  height: 44px; margin-bottom: 8px; padding: 0 10px 0 20px;
+  transform: translateY(calc(var(--pull) * .3px)); opacity: calc(1 - var(--p) * 2.5);
+}
+.home-streak {
+  display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px 0 10px; min-width: 0;
+  border-radius: 999px; background: rgba(255, 255, 255, .1); color: rgba(247, 245, 238, .92);
+  font-size: 13px; font-weight: 700; white-space: nowrap;
+}
+.home-streak svg { flex: none; width: 15px; height: 15px; color: var(--lime); }
+.home-ic {
+  flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center;
+  border: 0; background: transparent; color: rgba(247, 245, 238, .85); cursor: pointer;
+}
+.home-ic:disabled { opacity: .5; cursor: default; }
+.home-ic:focus-visible { outline: 2px solid var(--lime); outline-offset: 1px; }
+@media (hover: hover) { .home-ic:hover:not(:disabled) { background: rgba(255, 255, 255, .1); } }
+
+/* The warm line under "Hello, …". Its height is kept while loading, so nothing jumps. */
+.home-greet {
+  margin: 8px 0 0; padding: 0 20px; min-height: 1.35em;
+  font-size: 15px; line-height: 1.35; color: #cbe3d6; opacity: calc(1 - var(--p) * 2.5);
+}
+
+/* Profile sheet */
+.profile-name { margin: 0 0 12px; font-size: 24px; font-weight: 800; color: var(--green-ink); }
+.profile-facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0 0 14px; }
+.profile-facts div { background: var(--sage); border-radius: 12px; padding: 10px 12px; min-width: 0; }
+.profile-facts dt { font-size: 12px; color: var(--muted); }
+.profile-facts dd { margin: 2px 0 0; font-size: 18px; font-weight: 800; color: var(--green-ink); overflow-wrap: anywhere; }
+
+@media (prefers-reduced-motion: reduce) {
+  .home-view.is-refreshing .home-head-bg { animation: none; }
+  .home-view:not(.ptr-drag) .home-head-bg,
+  .home-view:not(.ptr-drag) .home-hello-wrap,
+  .home-view:not(.ptr-drag) .ptr-in,
+  .home-view.ptr-active:not(.ptr-drag) .home-main { transition: transform .2s ease, opacity .2s ease; }
+  .ptr-refreshing .ptr-ring { animation-duration: 2s; }
+}
+.home-main { display: flex; flex-direction: column; padding: 0 20px calc(28px + env(safe-area-inset-bottom)); }
+
+/* Points: two columns that end on the same line ("Base points" and "Rounds done"). */
+.home-pts { align-items: stretch; }
+.home-stat { display: flex; flex-direction: column; }
+.home-side { justify-content: flex-end; gap: 12px; }
+.home-side b { font-size: 26px; line-height: 1.1; }
+.home-cta { margin: 20px 0 8px; }
+
+/* Mindfulness & coping strategies */
+.strat { margin-top: 24px; }
+.strat .label { margin: 0 0 4px; }
+.strat h3 { margin: 0 0 14px; font-size: 20px; font-weight: 800; line-height: 1.25; }
+
+/* Sideways rows (ScrollRow). The track runs edge to edge; 20px padding lines the first
+   item up with the page, and the edge that still has more content fades out. */
+.hscroll { position: relative; margin: 0 -20px; }
+.hscroll-track {
+  --fl: 0px; --fr: 0px;
+  display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x proximity;
+  padding: 2px 20px 4px; scroll-padding-inline: 20px; scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 var(--fl), #000 calc(100% - var(--fr)), transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0, #000 var(--fl), #000 calc(100% - var(--fr)), transparent 100%);
+}
+.hscroll-track::-webkit-scrollbar { display: none; }
+.hscroll-track::after { content: ''; flex: 0 0 1px; } /* keeps the right padding in every browser */
+.hscroll.fade-l .hscroll-track { --fl: 36px; }
+.hscroll.fade-r .hscroll-track { --fr: 56px; }
+.hscroll-arrow {
+  position: absolute; top: calc(50% - 18px); z-index: 1;
+  width: 36px; height: 36px; border-radius: 50%; border: 0; cursor: pointer;
+  display: grid; place-items: center; background: #154734; color: #fff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .2);
+}
+.hscroll-arrow.next { right: 10px; }
+.hscroll-arrow.prev { left: 10px; }
+@media (hover: hover) { .hscroll-arrow:hover { background: #0f3d30; } }
+
+.topic-pill {
+  flex: 0 0 auto; white-space: nowrap; scroll-snap-align: start;
+  height: 38px; padding: 0 16px; border-radius: 999px; cursor: pointer;
+  border: 1.5px solid var(--sage-2); background: #fff; font-size: 14px; font-weight: 700;
+}
+.topic-pill.on { background: #154734; border-color: #154734; color: #fff; }
+@media (hover: hover) { .topic-pill:not(.on):hover { border-color: var(--line); } }
+
+/* Pills scroll exactly where revealPill() puts them; snapping would pull them back under the fade. */
+.topic-row .hscroll-track { scroll-snap-type: none; }
+.strat-row { margin-top: 10px; }
+.strat-row .hscroll-track { gap: 12px; padding-bottom: 8px; }
+.strat-card {
+  flex: 0 0 82%; max-width: 300px; min-height: 150px; scroll-snap-align: start;
+  display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto 1fr; gap: 6px 12px;
+  padding: 16px; border: 0; border-radius: 16px; text-align: left; cursor: pointer;
+  box-shadow: 0 1px 2px rgba(18, 56, 44, .08);
+}
+.strat-card.t-mint { background: linear-gradient(135deg, #e2f5ef 0%, #e9f2fb 100%); }
+.strat-card.t-peach { background: linear-gradient(135deg, #fde8e2 0%, #fbeef6 100%); }
+.strat-card.t-lemon { background: linear-gradient(135deg, #faf3d6 0%, #eeedfa 100%); }
+.strat-card.t-sky { background: linear-gradient(135deg, #e3f0fb 0%, #f0ebfa 100%); }
+@media (hover: hover) { .strat-card:hover { box-shadow: 0 4px 14px rgba(18, 56, 44, .14); } }
+.strat-kicker { grid-column: 1; font-size: 12.5px; font-weight: 700; color: var(--muted); }
+.strat-sum {
+  grid-column: 1; font-size: 15px; font-weight: 600; line-height: 1.35;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.strat-min { grid-column: 1; font-size: 13px; font-weight: 800; align-self: end; }
+.strat-ic {
+  grid-column: 2; grid-row: 1 / 4; align-self: center;
+  width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center;
+  background: rgba(255, 255, 255, .7); color: var(--green);
+}
+.strat-ic svg { width: 28px; height: 28px; }
+
+/* Strategy detail sheet */
+.strat-detail h3 { margin: 0 0 6px; font-size: 22px; font-weight: 800; line-height: 1.25; }
+.strat-steps { margin: 10px 0 14px; padding-left: 22px; }
+.strat-steps li { margin: 8px 0; font-size: 15px; line-height: 1.45; }
+.strat-help { margin-bottom: 14px; }
+.strat-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.strat-actions .btn { min-height: 52px; }
+
+/* ---------- Opening splash (Splash.tsx) ----------
+   Covers the phone screen: the whole window on a phone, the phone-sized column on a laptop.
+   The page is already rendered underneath; Splash.tsx shrinks .splash-bg into Home's dome. */
+.splash { position: fixed; inset: 0; z-index: 50; overflow: hidden; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+@media (min-width: 560px) {
+  .splash {
+    inset: auto; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    width: 414px; height: min(868px, calc(100dvh - 48px)); border-radius: 46px;
+  }
+}
+.splash-bg { position: absolute; top: 0; left: 0; right: 0; height: 100%; overflow: hidden; }
+/* The lighter semicircle from the app icon, rising from the bottom edge. */
+.splash-rise {
+  position: absolute; left: 50%; bottom: 0; width: 150%; aspect-ratio: 2 / 1; border-radius: 999px 999px 0 0;
+  background: #2a7a5f; opacity: .45; transform: translate(-50%, 100%);
+  animation: splash-rise 1s .15s cubic-bezier(.22, 1, .36, 1) forwards;
+}
+@keyframes splash-rise { to { transform: translate(-50%, 42%); } }
+
+.splash-logo {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 4px; padding: 0 32px 8vh; text-align: center; color: var(--cream); pointer-events: none;
+}
+.splash-mark { margin-bottom: 14px; animation: splash-pop .6s cubic-bezier(.34, 1.56, .64, 1) both; }
+/* Each line starts fully dashed out (offset 1) and draws itself in (offset 0). */
+.splash-heart, .splash-check { stroke-dasharray: 1; stroke-dashoffset: 1; }
+.splash-heart { stroke: var(--cream); animation: splash-draw .75s .1s cubic-bezier(.65, 0, .35, 1) forwards; }
+.splash-check { stroke: var(--lime); animation: splash-draw .35s .75s cubic-bezier(.34, 1.3, .64, 1) forwards; }
+.splash-name {
+  font-size: 34px; font-weight: 800; letter-spacing: -.4px;
+  animation: splash-up .55s .5s cubic-bezier(.22, 1, .36, 1) both;
+}
+.splash-tag { font-size: 15px; color: #cbe3d6; animation: splash-up .55s .65s cubic-bezier(.22, 1, .36, 1) both; }
+@keyframes splash-draw { to { stroke-dashoffset: 0; } }
+@keyframes splash-pop { from { transform: scale(.7); opacity: 0; } }
+@keyframes splash-up { from { transform: translateY(14px); opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .splash-rise, .splash-mark, .splash-name, .splash-tag, .splash-heart, .splash-check { animation: none; }
+  .splash-heart, .splash-check { stroke-dashoffset: 0; }
+  .splash-rise { transform: translate(-50%, 42%); }
+}

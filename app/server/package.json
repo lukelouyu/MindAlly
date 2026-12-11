@@ -1,0 +1,31 @@
+{
+  "name": "mindally-server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts --dev",
+    "start": "tsx src/index.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "demo:seed": "tsx scripts/demo.ts seed",
+    "demo:reset": "tsx scripts/demo.ts reset",
+    "demo:links": "tsx scripts/demo.ts links",
+    "demo:start": "tsx scripts/demo.ts start",
+    "demo:load": "tsx scripts/demo-load.ts",
+    "content:seed": "tsx scripts/seed-content.ts",
+    "partner": "tsx scripts/test-partner.ts",
+    "hint:eval": "tsx scripts/hint-eval.ts"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "socket.io": "^4.8.4",
+    "tsx": "^4.19.2"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.0",
+    "@types/node": "^24.0.0",
+    "typescript": "^5.7.2",
+    "vitest": "^5.1.2"
+  }
+}

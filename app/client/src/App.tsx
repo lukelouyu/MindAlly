@@ -1,0 +1,61 @@
+/*
+ * App shell: loads this device's anonymous identity once, then shows the screen for the
+ * current route. Find Support never waits for the identity, so help is reachable even
+ * if something goes wrong (test plan Q01: "directory opens before a check").
+ */
+import { useCallback, useEffect, useState } from 'react';
+import type { Me } from '../../server/src/protocol.ts';
+import { loadMe } from './api.ts';
+import { useRoute } from './router.ts';
+import { FindSupport } from './screens/FindSupport.tsx';
+import { Home } from './screens/Home.tsx';
+import { Practice } from './screens/Practice.tsx';
+import { Splash } from './Splash.tsx';
+
+export type MeState = { status: 'loading' } | { status: 'ready'; me: Me } | { status: 'error'; message: string };
+
+export function App() {
+  const route = useRoute();
+  const [meState, setMeState] = useState<MeState>({ status: 'loading' });
+  // Opening animation once per app start. Skipped when the app opens on Find Support, so help
+  // is on screen immediately.
+  const [showSplash, setShowSplash] = useState(() => route !== 'support');
+  const hideSplash = useCallback(() => setShowSplash(false), []);
+
+  useEffect(() => {
+    let cancelled = false; // ignore a late answer if the component has gone (StrictMode runs effects twice)
+    loadMe()
+      .then((me) => !cancelled && setMeState({ status: 'ready', me }))
+      .catch((err: Error) => !cancelled && setMeState({ status: 'error', message: err.message }));
+    return () => {
+      cancelled = true;
+    };
+  }, [route]);
+
+  // Pull-to-refresh on Home, and after each saved practice round (so Home's rounds count is current). Keeps the numbers on screen while loading (no flash of dashes);
+  // on failure the old numbers stay and the error goes back to Home, which shows "Couldn't update".
+  const refreshMe = useCallback(async () => {
+    const me = await loadMe();
+    setMeState({ status: 'ready', me });
+  }, []);
+
+  let screen;
+  switch (route) {
+    case 'support':
+      screen = <FindSupport />;
+      break;
+    case 'practice':
+      screen = <Practice meState={meState} onRoundSaved={refreshMe} />;
+      break;
+    default:
+      screen = <Home meState={meState} onRefresh={refreshMe} />;
+  }
+  // The splash sits on top of the first screen, which is already rendered underneath it:
+  // that is what lets the green land exactly on Home's header.
+  return (
+    <>
+      {screen}
+      {showSplash && <Splash onDone={hideSplash} />}
+    </>
+  );
+}
