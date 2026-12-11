@@ -7,7 +7,7 @@
  * Claude is mocked here; `npm run hint:eval` runs the same cases against the real model.
  */
 import { describe, expect, it, vi } from 'vitest';
-import { ALL_HINT_CASES, HINT_CASES, judgeHint } from '../scripts/hintCases.ts';
+import { ALL_HINT_CASES, caseSupport, HINT_CASES, judgeHint } from '../scripts/hintCases.ts';
 import { createPracticeAI } from '../src/practiceAI.ts';
 import { reviewedHint } from '../src/practiceSafety.ts';
 
@@ -17,7 +17,9 @@ const [exam, space, advice, offScript] = HINT_CASES;
 
 describe('reviewed hints', () => {
   it.each(ALL_HINT_CASES.map((testCase) => [testCase.name, testCase] as const))('%s', (_name, testCase) => {
-    const hint = reviewedHint('listener', testCase.messages);
+    const support = caseSupport(testCase);
+    const chosen = reviewedHint('listener', testCase.messages, support);
+    const hint = support ? { ...chosen, support: support.entries } : chosen;
     expect(hint.source).toBe('reviewed');
     expect(judgeHint(testCase, hint), hint.suggestion).toEqual([]);
   });
@@ -40,6 +42,18 @@ describe('Claude hints', () => {
     expect(body.system).toMatch(/do not assume they failed/i);
     // The peer-support guides' listening skills are part of the instructions.
     for (const skill of ['reflect', 'affirm', 'normalise', 'encourage', 'empower', 'follow up']) expect(body.system).toContain(skill);
+  });
+
+  it('gives Claude the Find Support options only when the partner asks about support', async () => {
+    const request = vi.fn<typeof fetch>().mockResolvedValue(answer({ coaching: 'Refer: name one option.', suggestion: 'CHAT (IMH) is free for people our age. Want to look at it together?' }));
+    const asks = ALL_HINT_CASES.find((testCase) => testCase.referTo)!;
+    const support = caseSupport(asks);
+    const hint = await createPracticeAI(SETTINGS, request).hint('listener', asks.messages, support);
+    const data = JSON.parse(JSON.parse(String(request.mock.calls[0][1]?.body)).messages[0].content);
+    expect(data.supportOptions).toEqual(support!.entries);
+    expect(JSON.parse(String(request.mock.calls[0][1]?.body)).system).toMatch(/never name any other service, phone number, website or link/i);
+    expect(hint?.source).toBe('ai');
+    expect(caseSupport(exam)).toBeNull(); // an exam worry is not a request for support: nothing extra is sent
   });
 
   it('is null before the partner has spoken', async () => {

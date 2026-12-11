@@ -29,9 +29,14 @@ export function hashToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
 }
 
+/** A new device token: 256 random bits, 43 characters. Cannot be guessed. */
+export function newToken(): string {
+  return randomBytes(32).toString('base64url');
+}
+
 /** Creates a new anonymous user and returns the one and only copy of their token. */
 export function createIdentity(db: Db): { token: string; user: UserRow } {
-  const token = randomBytes(32).toString('base64url'); // 256 bits: cannot be guessed
+  const token = newToken();
   const user: UserRow = { id: randomUUID(), alias: generateAlias(), pointsBase: 0, pointsBonus: 0, roundsDone: 0 };
   insertUser(db, { id: user.id, tokenHash: hashToken(token), alias: user.alias });
   return { token, user };

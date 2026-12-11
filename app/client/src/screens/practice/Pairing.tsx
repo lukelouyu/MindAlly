@@ -69,7 +69,8 @@ export function Pairing(props: {
       <DurationDial minutes={choices.minutes} onChange={(minutes) => set({ minutes })} />
 
       <Note>Chat and timer unlock after both learners tap Ready.</Note>
-      {sessions && (
+      {/* Hidden on a test server with limits off: testers control that outside the app. */}
+      {sessions && !sessions.limitsOff && (
         <div className="limits">
           <Icon name="clock" />
           {/* One span, so the flex row keeps the sentence together instead of splitting it into columns. */}

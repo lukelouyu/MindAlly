@@ -3,12 +3,13 @@ import { MAX_MINUTES, MIN_MINUTES } from './protocol.ts';
 import type { Server } from 'node:http';
 import { Server as SocketServer, type Socket } from 'socket.io';
 import {
-  addRatingBonus, insertReport, recordCompletedRound, SESSION_LIMITS, sessionLimitProblem, sessionUsage, startPracticeSession,
+  addRatingBonus, insertReport, readSupportDirectory, recordCompletedRound, SESSION_LIMITS, sessionLimitProblem, sessionUsage, startPracticeSession,
   type Db, type SessionLimits, type UserRow,
 } from './db.ts';
 import { findUserByToken } from './identity.ts';
 import type { PracticeAI } from './practiceAI.ts';
 import { reviewedHint, reviewPracticeText, SCENARIO } from './practiceSafety.ts';
+import { supportFor } from './supportHints.ts';
 import type {
   PracticeClientEvents, PracticeEnd, PracticeMessage, PracticeMode, PracticePhase, PracticeResult, PracticeRole,
   PracticeServerEvents, PracticeSetup, ReportReason,
@@ -384,10 +385,14 @@ export function attachPractice(
       const version = room.version;
       const messageId = room.nextMessageId;
       const role = roleOf(room, seat);
-      const hint = await ai?.hint(role, room.messages);
+      // If the partner asked about support, the listener's hint names options from Find Support.
+      const partnerLatest = room.messages.findLast((message) => message.role !== role)?.text;
+      const support = role === 'listener' ? supportFor(partnerLatest, readSupportDirectory(db)) : null;
+      const hint = await ai?.hint(role, room.messages, support);
       if (version !== room.version || room.endsAt <= Date.now() || seat.warning) return reply(failure('The round changed. Open AI Hint again in the active round.'));
       const currentHint = messageId === room.nextMessageId ? hint : null;
-      reply({ ok: true, value: currentHint ?? reviewedHint(role, room.messages) });
+      const chosen = currentHint ?? reviewedHint(role, room.messages, support);
+      reply({ ok: true, value: support ? { ...chosen, support: support.entries } : chosen });
     });
 
     socket.on('practice:rate', (stars, reply) => {

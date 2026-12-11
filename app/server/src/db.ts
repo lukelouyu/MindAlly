@@ -8,7 +8,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import type { HomeContent, StrategiesContent, SupportDirectory } from './protocol.ts';
+import {
+  CHECK_IN_AFTER_DAYS, type CheckInOutcome, type HomeContent, type PendingStep, type RealWorldAction, type StrategiesContent,
+  type SupportDirectory,
+} from './protocol.ts';
+import type { PracticeMessage, ReportDetail, ReportOutcome, ReportReason, ReportSummary } from './protocol.ts';
+import type { AccountAuditAction, AccountAuditEntry, AccountInfo, AdminAccount, SchoolLevel } from './protocol.ts';
 
 export type Db = DatabaseSync;
 
@@ -128,11 +133,70 @@ const MIGRATIONS: string[] = [
      PRIMARY KEY (session_id, user_id)
    );
    CREATE INDEX IF NOT EXISTS session_starts_by_user ON session_starts (user_id, started_at)`,
+  // 7: the one real-world step a learner chose after practice, and their answer to the 1-week
+  //    check-in (pitch slide 10). Fixed ids only: no free text, no names, no chat content.
+  //    The partial UNIQUE index allows at most one open step (no outcome yet) per learner.
+  `CREATE TABLE IF NOT EXISTS real_world_steps (
+     id          INTEGER PRIMARY KEY AUTOINCREMENT,
+     user_id     TEXT NOT NULL REFERENCES users(id),
+     action      TEXT NOT NULL CHECK (action IN ('check_in', 'invite', 'share_support')),
+     chosen_at   TEXT NOT NULL,
+     due_at      TEXT NOT NULL,
+     outcome     TEXT CHECK (outcome IN ('did_it', 'tried', 'no_chance', 'skipped')),
+     answered_at TEXT
+   );
+   CREATE UNIQUE INDEX IF NOT EXISTS real_world_steps_one_open ON real_world_steps (user_id) WHERE outcome IS NULL`,
+  // 8: moderator review of reports (moderator console) and the retention rule. A report is
+  //    'open' until a moderator records an outcome. transcript_deleted_at is set when the
+  //    retention rule empties the transcript; the row stays, with no chat text, so the decision
+  //    is still on record.
+  `ALTER TABLE reports ADD COLUMN status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'reviewed'));
+   ALTER TABLE reports ADD COLUMN outcome TEXT;
+   ALTER TABLE reports ADD COLUMN reviewed_at TEXT;
+   ALTER TABLE reports ADD COLUMN reviewer TEXT;
+   ALTER TABLE reports ADD COLUMN transcript_deleted_at TEXT;
+   CREATE INDEX IF NOT EXISTS reports_by_status ON reports (status, id)`,
+  // 9: optional accounts (src/account.ts). One account per anonymous identity, so points, rounds
+  //    and streak carry over. A made-up username (unique, case ignored), an scrypt password hash
+  //    and an optional school level; no real name, no email. device_tokens holds the tokens of
+  //    other devices the learner signed in on (SHA-256 hashes only, like users.token_hash).
+  `CREATE TABLE IF NOT EXISTS accounts (
+     user_id       TEXT PRIMARY KEY REFERENCES users(id),
+     username      TEXT NOT NULL UNIQUE COLLATE NOCASE,
+     password_hash TEXT NOT NULL,
+     school_level  TEXT CHECK (school_level IN ('sec', 'jc', 'poly', 'uni', 'work')),
+     created_at    TEXT NOT NULL
+   );
+   CREATE TABLE IF NOT EXISTS device_tokens (
+     token_hash TEXT PRIMARY KEY,
+     user_id    TEXT NOT NULL REFERENCES users(id),
+     created_at TEXT NOT NULL
+   );
+   CREATE INDEX IF NOT EXISTS device_tokens_by_user ON device_tokens (user_id)`,
+  // 10: the account tracker for admins (src/accountAdmin.ts). locked_at: set while an admin has
+  //     locked the account (no sign-in). must_change_password: 1 after an admin set a temporary
+  //     password. account_audit records every admin change: who, when, which identity, what kind
+  //     and which fields. Never a password, and never the old or new username, so a deleted
+  //     account leaves no username behind.
+  `ALTER TABLE accounts ADD COLUMN locked_at TEXT;
+   ALTER TABLE accounts ADD COLUMN must_change_password INTEGER NOT NULL DEFAULT 0 CHECK (must_change_password IN (0, 1));
+   ALTER TABLE accounts ADD COLUMN last_sign_in_at TEXT;
+   CREATE TABLE IF NOT EXISTS account_audit (
+     id      INTEGER PRIMARY KEY AUTOINCREMENT,
+     at      TEXT NOT NULL,
+     admin   TEXT NOT NULL,
+     user_id TEXT NOT NULL REFERENCES users(id),
+     action  TEXT NOT NULL CHECK (action IN ('edit', 'temp_password', 'lock', 'unlock', 'delete')),
+     fields  TEXT
+   );
+   CREATE INDEX IF NOT EXISTS account_audit_by_user ON account_audit (user_id, id)`,
 ];
 
 /** Practice limits from the pitch (slide 15): per rolling five-hour window, at most 5 sessions, 2 of them in Friend Mode. */
 export const SESSION_LIMITS = { windowMs: 5 * 60 * 60_000, sessions: 5, friend: 2 };
 export type SessionLimits = typeof SESSION_LIMITS;
+/** No limits: for local development and testing only (SESSION_LIMITS=off with `npm run dev`). */
+export const NO_SESSION_LIMITS: SessionLimits = { ...SESSION_LIMITS, sessions: Infinity, friend: Infinity };
 
 export interface SessionUsage {
   used: number; // sessions started in the current window
@@ -194,6 +258,59 @@ export function startPracticeSession(
   }
 }
 
+// ---------------------------------------------------------------- real-world step and 1-week check-in
+
+/** How long after choosing a step Home asks how it went. */
+export const CHECK_IN_DELAY_MS = CHECK_IN_AFTER_DAYS * 24 * 60 * 60_000;
+
+/**
+ * The learner's open step (chosen, not yet answered), or null. `now` is the server's clock; tests
+ * pass another time to check the 7-day gate without waiting a week.
+ */
+export function pendingStep(db: Db, userId: string, now = Date.now()): PendingStep | null {
+  const row = db
+    .prepare(
+      `SELECT action, chosen_at AS chosenAt, due_at AS dueAt
+         FROM real_world_steps WHERE user_id = ? AND outcome IS NULL`,
+    )
+    .get(userId) as { action: RealWorldAction; chosenAt: string; dueAt: string } | undefined;
+  if (!row) return null;
+  return { ...row, due: Date.parse(row.dueAt) <= now };
+}
+
+/**
+ * Saves the step the learner chose after practice. A learner has at most one open step: while one
+ * is open this changes nothing and returns null, so practising again never pushes the check-in back.
+ */
+export function chooseStep(db: Db, userId: string, action: RealWorldAction, now = Date.now()): PendingStep | null {
+  const chosenAt = new Date(now).toISOString();
+  const dueAt = new Date(now + CHECK_IN_DELAY_MS).toISOString();
+  // One statement, so two requests at once can't both insert (the UNIQUE index is the backstop).
+  const { changes } = db
+    .prepare(
+      `INSERT INTO real_world_steps (user_id, action, chosen_at, due_at)
+       SELECT ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM real_world_steps WHERE user_id = ? AND outcome IS NULL)`,
+    )
+    .run(userId, action, chosenAt, dueAt, userId);
+  return changes === 1 ? { action, chosenAt, dueAt, due: false } : null;
+}
+
+/**
+ * Saves the answer to the check-in and closes the step, so a new one can be chosen next practice.
+ * Returns 'none' when there is no open step, 'not_due' before the 7 days have passed.
+ */
+export function answerCheckIn(db: Db, userId: string, outcome: CheckInOutcome, now = Date.now()): 'saved' | 'none' | 'not_due' {
+  const nowIso = new Date(now).toISOString(); // same format as due_at, so text order is time order
+  const { changes } = db
+    .prepare(
+      `UPDATE real_world_steps SET outcome = ?, answered_at = ?
+        WHERE user_id = ? AND outcome IS NULL AND due_at <= ?`,
+    )
+    .run(outcome, nowIso, userId, nowIso);
+  if (changes === 1) return 'saved';
+  return pendingStep(db, userId, now) ? 'not_due' : 'none';
+}
+
 function migrate(db: Db): void {
   const { user_version: done } = db.prepare('PRAGMA user_version').get() as { user_version: number };
   for (let i = done; i < MIGRATIONS.length; i++) {
@@ -223,13 +340,15 @@ export function insertUser(db: Db, user: { id: string; tokenHash: string; alias:
   db.prepare('INSERT INTO users (id, token_hash, alias) VALUES (?, ?, ?)').run(user.id, user.tokenHash, user.alias);
 }
 
+/** The user a device token belongs to: the identity's own token, or a device signed in to its account. */
 export function findUserByTokenHash(db: Db, tokenHash: string): UserRow | undefined {
   const row = db
     .prepare(
       `SELECT id, alias, points_base AS pointsBase, points_bonus AS pointsBonus, rounds_done AS roundsDone
-         FROM users WHERE token_hash = ?`,
+         FROM users
+        WHERE token_hash = ? OR id = (SELECT user_id FROM device_tokens WHERE token_hash = ?)`,
     )
-    .get(tokenHash);
+    .get(tokenHash, tokenHash);
   return row as UserRow | undefined;
 }
 
@@ -328,12 +447,112 @@ export function addRatingBonus(db: Db, userId: string, bonus: number): void {
   db.prepare('UPDATE users SET points_bonus = points_bonus + ? WHERE id = ?').run(bonus, userId);
 }
 
+/** Saves a report. Returns its id. `now` is a parameter so tests can control the clock. */
 export function insertReport(
   db: Db,
   report: { reporterId: string; reportedId: string | null; reason: string; transcript: string },
-): void {
-  db.prepare('INSERT INTO reports (reporter_id, reported_id, reason, transcript) VALUES (?, ?, ?, ?)')
-    .run(report.reporterId, report.reportedId, report.reason, report.transcript);
+  now = Date.now(),
+): number {
+  const { lastInsertRowid } = db
+    .prepare('INSERT INTO reports (reporter_id, reported_id, reason, transcript, created_at) VALUES (?, ?, ?, ?, ?)')
+    .run(report.reporterId, report.reportedId, report.reason, report.transcript, new Date(now).toISOString());
+  return Number(lastInsertRowid);
+}
+
+// ---------------------------------------------------------------- moderation (moderator console)
+
+/**
+ * How long a report's transcript (the saved chat messages) is kept. Reviewed: counted from the
+ * review. Never reviewed: counted from the report, a longer cap so a busy week can't lose a report
+ * before anyone sees it, but nothing is kept forever. The rest of the row (reason, aliases,
+ * outcome) has no chat text and stays. See README "Reports and moderation".
+ */
+export const REPORT_RETENTION = { reviewedDays: 30, openDays: 90 };
+export type ReportRetention = typeof REPORT_RETENTION;
+const DAY_MS = 24 * 60 * 60_000;
+
+/** Reports made before migration 7 have SQLite's "YYYY-MM-DD HH:MM:SS" (UTC); newer ones ISO 8601. */
+function toIso(time: string): string {
+  return time.includes('T') ? time : `${time.replace(' ', 'T')}Z`;
+}
+
+const REPORT_COLUMNS = `
+  r.id, r.created_at AS createdAt, r.reason, reporter.alias AS reporter, reported.alias AS reported,
+  json_array_length(r.transcript) AS messageCount, r.status, r.outcome, r.reviewed_at AS reviewedAt,
+  r.reviewer, r.transcript, r.transcript_deleted_at AS transcriptDeletedAt
+  FROM reports r
+  JOIN users reporter ON reporter.id = r.reporter_id
+  LEFT JOIN users reported ON reported.id = r.reported_id`;
+
+interface ReportRow {
+  id: number; createdAt: string; reason: ReportReason; reporter: string; reported: string | null;
+  messageCount: number; status: 'open' | 'reviewed'; outcome: ReportOutcome | null; reviewedAt: string | null;
+  reviewer: string | null; transcript: string; transcriptDeletedAt: string | null;
+}
+
+function toSummary(row: ReportRow): ReportSummary {
+  return {
+    id: row.id, createdAt: toIso(row.createdAt), reason: row.reason,
+    reporter: row.reporter, reported: row.reported, messageCount: Number(row.messageCount),
+  };
+}
+
+/** Open reports, oldest first, so the longest-waiting report is reviewed first. */
+export function listOpenReports(db: Db): ReportSummary[] {
+  const rows = db.prepare(`SELECT ${REPORT_COLUMNS} WHERE r.status = 'open' ORDER BY r.id`).all() as unknown as ReportRow[];
+  return rows.map(toSummary);
+}
+
+export function getReport(db: Db, id: number, retention: ReportRetention = REPORT_RETENTION): ReportDetail | undefined {
+  const row = db.prepare(`SELECT ${REPORT_COLUMNS} WHERE r.id = ?`).get(id) as ReportRow | undefined;
+  if (!row) return undefined;
+  const deleted = row.transcriptDeletedAt !== null;
+  const from = row.status === 'reviewed' && row.reviewedAt ? row.reviewedAt : toIso(row.createdAt);
+  const days = row.status === 'reviewed' ? retention.reviewedDays : retention.openDays;
+  return {
+    ...toSummary(row),
+    messageCount: deleted ? 0 : Number(row.messageCount),
+    status: row.status,
+    outcome: row.outcome,
+    reviewedAt: row.reviewedAt,
+    reviewer: row.reviewer,
+    transcript: deleted ? null : (JSON.parse(row.transcript) as PracticeMessage[]),
+    transcriptDeletesAt: deleted ? null : new Date(Date.parse(from) + days * DAY_MS).toISOString(),
+  };
+}
+
+/**
+ * Records a moderator's decision. Only an open report can be reviewed, so a second moderator
+ * can't silently overwrite the first one's outcome.
+ */
+export function reviewReport(
+  db: Db,
+  review: { id: number; outcome: ReportOutcome; reviewer: string },
+  now = Date.now(),
+): 'reviewed' | 'not_found' | 'already_reviewed' {
+  const { changes } = db
+    .prepare(`UPDATE reports SET status = 'reviewed', outcome = ?, reviewed_at = ?, reviewer = ? WHERE id = ? AND status = 'open'`)
+    .run(review.outcome, new Date(now).toISOString(), review.reviewer, review.id);
+  if (changes === 1) return 'reviewed';
+  return db.prepare('SELECT 1 FROM reports WHERE id = ?').get(review.id) ? 'already_reviewed' : 'not_found';
+}
+
+/**
+ * The retention rule: empties the transcripts whose time is up (see REPORT_RETENTION).
+ * Returns how many transcripts were deleted. julianday() compares both time formats correctly.
+ */
+export function deleteExpiredReportTranscripts(db: Db, retention: ReportRetention = REPORT_RETENTION, now = Date.now()): number {
+  const reviewedBefore = new Date(now - retention.reviewedDays * DAY_MS).toISOString();
+  const openBefore = new Date(now - retention.openDays * DAY_MS).toISOString();
+  const { changes } = db
+    .prepare(
+      `UPDATE reports SET transcript = '[]', transcript_deleted_at = ?
+        WHERE transcript_deleted_at IS NULL
+          AND ((status = 'reviewed' AND julianday(reviewed_at) <= julianday(?))
+            OR (status = 'open' AND julianday(created_at) <= julianday(?)))`,
+    )
+    .run(new Date(now).toISOString(), reviewedBefore, openBefore);
+  return Number(changes);
 }
 
 // ---------------------------------------------------------------- Home header (streak, profile)
@@ -353,6 +572,192 @@ export function practiceDays(db: Db, userId: string, limit = 400): string[] {
 export function joinedAt(db: Db, userId: string): string | undefined {
   const row = db.prepare('SELECT created_at AS at FROM users WHERE id = ?').get(userId) as { at: string } | undefined;
   return row && `${row.at.replace(' ', 'T')}Z`; // SQLite's datetime('now') is UTC without the T and Z
+}
+
+// ---------------------------------------------------------------- optional accounts (src/account.ts)
+
+export interface AccountRow extends AccountInfo {
+  userId: string;
+  passwordHash: string;
+  lockedAt: string | null; // set while an admin has locked the account
+  lastSignInAt: string | null;
+}
+
+const ACCOUNT_COLUMNS = `user_id AS userId, username, password_hash AS passwordHash, school_level AS schoolLevel,
+                         created_at AS createdAt, must_change_password AS mustChangePassword, locked_at AS lockedAt,
+                         last_sign_in_at AS lastSignInAt`;
+
+/** SQLite has no booleans: must_change_password comes back as 0 or 1. */
+function toAccountRow(row: unknown): AccountRow | undefined {
+  if (!row) return undefined;
+  const r = row as AccountRow & { mustChangePassword: number | boolean };
+  return { ...r, mustChangePassword: Boolean(r.mustChangePassword) };
+}
+
+export function findAccountByUserId(db: Db, userId: string): AccountRow | undefined {
+  return toAccountRow(db.prepare(`SELECT ${ACCOUNT_COLUMNS} FROM accounts WHERE user_id = ?`).get(userId));
+}
+
+/** Case ignored: "CalmOtter" and "calmotter" are the same account. */
+export function findAccountByUsername(db: Db, username: string): AccountRow | undefined {
+  return toAccountRow(db.prepare(`SELECT ${ACCOUNT_COLUMNS} FROM accounts WHERE username = ?`).get(username));
+}
+
+/**
+ * Creates the account for an existing identity, which keeps its points, rounds and streak.
+ * Returns 'taken' when the username is in use, 'exists' when this identity already has an account.
+ */
+export function insertAccount(
+  db: Db,
+  account: { userId: string; username: string; passwordHash: string; schoolLevel: SchoolLevel | null },
+  now = Date.now(),
+): 'created' | 'taken' | 'exists' {
+  // One statement each, and the UNIQUE constraints decide, so two requests at once can't both win.
+  const { changes } = db
+    .prepare(
+      `INSERT OR IGNORE INTO accounts (user_id, username, password_hash, school_level, created_at)
+       VALUES (?, ?, ?, ?, ?)`,
+    )
+    .run(account.userId, account.username, account.passwordHash, account.schoolLevel, new Date(now).toISOString());
+  if (changes === 1) return 'created';
+  return findAccountByUserId(db, account.userId) ? 'exists' : 'taken';
+}
+
+/** Changes the username and/or school level. Returns false when the new username is taken. */
+export function updateAccount(db: Db, userId: string, changes: { username?: string; schoolLevel?: SchoolLevel | null }): boolean {
+  const current = findAccountByUserId(db, userId);
+  if (!current) return false;
+  const username = changes.username ?? current.username;
+  const schoolLevel = changes.schoolLevel === undefined ? current.schoolLevel : changes.schoolLevel;
+  // OR IGNORE: if another account has the username (UNIQUE), nothing changes and `changes` is 0.
+  const result = db
+    .prepare('UPDATE OR IGNORE accounts SET username = ?, school_level = ? WHERE user_id = ?')
+    .run(username, schoolLevel, userId);
+  return result.changes === 1;
+}
+
+/** The learner's own new password: also ends "must change password" after a temporary one. */
+export function setPasswordHash(db: Db, userId: string, passwordHash: string): void {
+  db.prepare('UPDATE accounts SET password_hash = ?, must_change_password = 0 WHERE user_id = ?').run(passwordHash, userId);
+}
+
+export function recordSignIn(db: Db, userId: string, now = Date.now()): void {
+  db.prepare('UPDATE accounts SET last_sign_in_at = ? WHERE user_id = ?').run(new Date(now).toISOString(), userId);
+}
+
+/** Gives the alias a learner picked in settings (always one generated by identity.ts, never free text). */
+export function setAlias(db: Db, userId: string, alias: string): void {
+  db.prepare('UPDATE users SET alias = ? WHERE id = ?').run(alias, userId);
+}
+
+/** Lets another device act as this user (after signing in). Only the token's hash is stored. */
+export function addDeviceToken(db: Db, userId: string, tokenHash: string, now = Date.now()): void {
+  db.prepare('INSERT INTO device_tokens (token_hash, user_id, created_at) VALUES (?, ?, ?)')
+    .run(tokenHash, userId, new Date(now).toISOString());
+}
+
+/**
+ * Signs a device out: its token stops working. If it was the identity's own token (the device
+ * that first created it), that token is replaced by `replacementHash`, a hash nobody holds.
+ */
+export function revokeToken(db: Db, userId: string, tokenHash: string, replacementHash: string): void {
+  db.prepare('DELETE FROM device_tokens WHERE token_hash = ? AND user_id = ?').run(tokenHash, userId);
+  db.prepare('UPDATE users SET token_hash = ? WHERE id = ? AND token_hash = ?').run(replacementHash, userId, tokenHash);
+}
+
+/** Signs out every device except the one holding `keepHash` (after a password change). */
+export function revokeOtherTokens(db: Db, userId: string, keepHash: string, replacementHash: string): void {
+  db.prepare('DELETE FROM device_tokens WHERE user_id = ? AND token_hash <> ?').run(userId, keepHash);
+  db.prepare('UPDATE users SET token_hash = ? WHERE id = ? AND token_hash <> ?').run(replacementHash, userId, keepHash);
+}
+
+// ---------------------------------------------------------------- account tracker for admins (src/accountAdmin.ts)
+
+const ADMIN_ACCOUNT_SELECT = `
+  SELECT a.user_id AS userId, a.username, u.alias, a.school_level AS schoolLevel, a.created_at AS createdAt,
+         a.last_sign_in_at AS lastSignInAt, a.locked_at AS lockedAt, a.must_change_password AS mustChangePassword,
+         (SELECT COUNT(*) FROM device_tokens d WHERE d.user_id = a.user_id) AS otherDevices,
+         u.rounds_done AS roundsDone, u.points_base + u.points_bonus AS points
+    FROM accounts a JOIN users u ON u.id = a.user_id`;
+
+function toAdminAccount(row: unknown): AdminAccount {
+  const r = row as Omit<AdminAccount, 'mustChangePassword'> & { mustChangePassword: number };
+  return { ...r, mustChangePassword: Boolean(r.mustChangePassword), otherDevices: Number(r.otherDevices) };
+}
+
+/**
+ * Accounts for the tracker, newest first. `search` matches part of a username or alias, case
+ * ignored (instr, not LIKE, so % and _ in a search are just characters). Never a password hash.
+ */
+export function listAdminAccounts(db: Db, search = '', limit = 200): AdminAccount[] {
+  return db
+    .prepare(
+      `${ADMIN_ACCOUNT_SELECT}
+        WHERE ? = '' OR instr(lower(a.username), lower(?)) > 0 OR instr(lower(u.alias), lower(?)) > 0
+        ORDER BY a.created_at DESC LIMIT ?`,
+    )
+    .all(search, search, search, limit)
+    .map(toAdminAccount);
+}
+
+export function getAdminAccount(db: Db, userId: string): AdminAccount | undefined {
+  const row = db.prepare(`${ADMIN_ACCOUNT_SELECT} WHERE a.user_id = ?`).get(userId);
+  return row ? toAdminAccount(row) : undefined;
+}
+
+/** Locks (a time) or unlocks (null) an account. A locked account can't sign in. */
+export function setAccountLocked(db: Db, userId: string, lockedAt: string | null): void {
+  db.prepare('UPDATE accounts SET locked_at = ? WHERE user_id = ?').run(lockedAt, userId);
+}
+
+/** A temporary password set by an admin: the learner is asked to choose their own after signing in. */
+export function setTemporaryPassword(db: Db, userId: string, passwordHash: string): void {
+  db.prepare('UPDATE accounts SET password_hash = ?, must_change_password = 1 WHERE user_id = ?').run(passwordHash, userId);
+}
+
+/** Signs out every device of this user: other devices' tokens go, the identity's own is replaced. */
+export function revokeAllTokens(db: Db, userId: string, replacementHash: string): void {
+  db.prepare('DELETE FROM device_tokens WHERE user_id = ?').run(userId);
+  db.prepare('UPDATE users SET token_hash = ? WHERE id = ?').run(replacementHash, userId);
+}
+
+/**
+ * Deletes the account (username, password hash, school level) and signs out the devices that
+ * signed in to it. The anonymous identity stays, so the device that created it carries on as a
+ * guest with its points and rounds; nothing links them to a username any more.
+ */
+export function deleteAccount(db: Db, userId: string): boolean {
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    db.prepare('DELETE FROM device_tokens WHERE user_id = ?').run(userId);
+    const { changes } = db.prepare('DELETE FROM accounts WHERE user_id = ?').run(userId);
+    db.exec('COMMIT');
+    return changes === 1;
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
+}
+
+export function addAccountAudit(
+  db: Db,
+  entry: { admin: string; userId: string; action: AccountAuditAction; fields?: string[] },
+  now = Date.now(),
+): void {
+  db.prepare('INSERT INTO account_audit (at, admin, user_id, action, fields) VALUES (?, ?, ?, ?, ?)')
+    .run(new Date(now).toISOString(), entry.admin, entry.userId, entry.action, entry.fields?.join(', ') ?? null);
+}
+
+/** Newest first; for one identity, or for everyone. Shows the alias (and the username while the account exists). */
+export function listAccountAudit(db: Db, userId?: string, limit = 100): AccountAuditEntry[] {
+  return db
+    .prepare(
+      `SELECT l.id, l.at, l.admin, l.action, l.fields, u.alias, a.username
+         FROM account_audit l JOIN users u ON u.id = l.user_id LEFT JOIN accounts a ON a.user_id = l.user_id
+        WHERE ? IS NULL OR l.user_id = ?
+        ORDER BY l.id DESC LIMIT ?`,
+    )
+    .all(userId ?? null, userId ?? null, limit) as unknown as AccountAuditEntry[];
 }
 
 // ---------------------------------------------------------------- app content (src/content.ts)

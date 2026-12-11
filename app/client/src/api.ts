@@ -9,7 +9,11 @@
  * back next time. Some browsers block storage (private mode), so every access is wrapped
  * in try/catch and we fall back to keeping the token in memory for this visit only.
  */
-import type { ApiError, HomeContent, IdentityResponse, Me, StrategiesContent, SupportDirectory } from '../../server/src/protocol.ts';
+import type {
+  ApiError, CheckInOutcome, HomeContent, IdentityResponse, Me, PendingStep, PendingStepResponse, RealWorldAction,
+  StrategiesContent, SupportDirectory,
+} from '../../server/src/protocol.ts';
+import type { RegisterRequest, UpdateAccountRequest } from '../../server/src/protocol.ts';
 
 // Two-learner simulator (client/duo.html): each frame opens the app with ?slot=a or ?slot=b and
 // keeps its own identity under its own key, so two learners can share one browser and address.
@@ -32,6 +36,16 @@ function saveToken(token: string): void {
     localStorage.setItem(TOKEN_KEY, token);
   } catch {
     // Storage blocked: the token lives in memory until the tab closes.
+  }
+}
+
+/** Forgets this device's token (after signing out). The next loadMe() starts a new guest identity. */
+function forgetToken(): void {
+  memoryToken = null;
+  try {
+    localStorage.removeItem(TOKEN_KEY);
+  } catch {
+    // Storage blocked: nothing was saved there.
   }
 }
 
@@ -160,4 +174,84 @@ export async function loadHomeContent(): Promise<HomeContent> {
     throw new ApiFailure('The home screen text could not be read.', 200);
   }
   return content;
+}
+
+// ---------------------------------------------------------------- real-world step and 1-week check-in
+
+/** Headers for a call that needs this device's anonymous identity. */
+function authed(init: RequestInit = {}): RequestInit {
+  const headers = new Headers(init.headers);
+  headers.set('Authorization', `Bearer ${readToken() ?? ''}`);
+  if (init.body) headers.set('Content-Type', 'application/json');
+  return { ...init, headers };
+}
+
+/** The learner's open real-world step, or null. `due` says whether Home should ask how it went. */
+export async function loadStep(): Promise<PendingStep | null> {
+  const body = await request<PendingStepResponse>('/api/action', authed());
+  return body.step && typeof body.step.action === 'string' ? body.step : null;
+}
+
+/** Saves the step picked after practice. Fails with a readable message if one is already open. */
+export async function chooseStep(action: RealWorldAction): Promise<PendingStep> {
+  const body = await request<PendingStepResponse>('/api/action', authed({ method: 'POST', body: JSON.stringify({ action }) }));
+  if (!body.step) throw new ApiFailure('MindAlly sent an answer we could not read. Please try again.', 200);
+  return body.step;
+}
+
+/** Answers the 1-week check-in, which closes the step. */
+export async function answerCheckIn(outcome: CheckInOutcome): Promise<void> {
+  await request<{ ok: true }>('/api/action/check-in', authed({ method: 'POST', body: JSON.stringify({ outcome }) }));
+}
+
+// ---------------------------------------------------------------- optional account and settings
+
+/** Checks that an answer looks like a Me before a screen uses it. */
+function asMe(body: Me): Me {
+  if (typeof body.alias !== 'string' || typeof body.points?.base !== 'number') {
+    throw new ApiFailure('MindAlly sent an answer we could not read. Please try again.', 200);
+  }
+  return body;
+}
+
+/** Creates an account for this device's identity; points, rounds and streak stay. */
+export async function registerAccount(details: RegisterRequest): Promise<Me> {
+  return asMe(await request<Me>('/api/account', authed({ method: 'POST', body: JSON.stringify(details) })));
+}
+
+/**
+ * Signs this device in to an account. The device switches to the account's token; the guest
+ * identity it had before is left behind on the server (its progress does not move).
+ */
+export async function signIn(username: string, password: string): Promise<Me> {
+  const body = await request<IdentityResponse>('/api/account/sign-in', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username, password }),
+  });
+  if (typeof body.token !== 'string') throw new ApiFailure('MindAlly sent an answer we could not read. Please try again.', 200);
+  saveToken(body.token);
+  return asMe(body.me);
+}
+
+/** Changes the username and/or school level (only the fields given). */
+export async function updateAccount(changes: UpdateAccountRequest): Promise<Me> {
+  return asMe(await request<Me>('/api/account', authed({ method: 'PATCH', body: JSON.stringify(changes) })));
+}
+
+/** Changes the password. Other devices signed in to the account are signed out. */
+export async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
+  await request<{ ok: true }>('/api/account/password', authed({ method: 'POST', body: JSON.stringify({ currentPassword, newPassword }) }));
+}
+
+/** Signs this device out, then starts a fresh guest identity (no progress) so the app keeps working. */
+export async function signOut(): Promise<Me> {
+  await request<{ ok: true }>('/api/account/sign-out', authed({ method: 'POST', body: '{}' }));
+  forgetToken();
+  return loadMe();
+}
+
+/** Swaps the alias for another generated one. Practice partners see the new one from the next session. */
+export async function newAlias(): Promise<Me> {
+  return asMe(await request<Me>('/api/me/alias', authed({ method: 'POST', body: '{}' })));
 }

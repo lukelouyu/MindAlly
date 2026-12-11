@@ -3,12 +3,15 @@
  *
  * - "How supported did you feel?" goes to the server: stars x 2 become your partner's rating
  *   bonus. They never see the number or who gave it.
- * - "How did you do?", your feedback and the follow-up stay on this device only, as a private
- *   journal. Nothing in them is sent anywhere.
+ * - "How did you do?" and your feedback stay on this device only, as a private journal.
+ *   Nothing in them is sent anywhere.
+ *
+ * The real-world step and its 1-week follow-up come next, on their own screen (RealWorldStep.tsx).
  */
 import { useState } from 'react';
 import { Note } from '../../components.tsx';
 import { Icon } from '../../icons.tsx';
+import { STEP_TEXT, type StepResult } from './RealWorldStep.tsx';
 import { getReply, type PracticeSocket } from './shared.tsx';
 
 const JOURNAL_KEY = 'mindally.journal';
@@ -36,7 +39,7 @@ function Stars({ label, value, onChange }: { label: string; value: number; onCha
 }
 
 /** Saves the private part of the debrief on this device (last 20 entries). */
-function saveJournal(entry: { self: number; feedback: string; followUp: 'yes' | 'notyet' | null }) {
+function saveJournal(entry: { self: number; feedback: string }) {
   try {
     const old: unknown = JSON.parse(localStorage.getItem(JOURNAL_KEY) ?? '[]');
     const list = Array.isArray(old) ? old : [];
@@ -51,7 +54,6 @@ export function Debrief(props: { socket: PracticeSocket | null; partner: string;
   const [supported, setSupported] = useState(0);
   const [self, setSelf] = useState(0);
   const [feedback, setFeedback] = useState('');
-  const [followUp, setFollowUp] = useState<'yes' | 'notyet' | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
@@ -62,7 +64,7 @@ export function Debrief(props: { socket: PracticeSocket | null; partner: string;
     try {
       if (!props.socket?.connected) throw new Error('You’re offline, so the rating could not be sent. Try again in a moment.');
       await getReply(props.socket.timeout(7000).emitWithAck('practice:rate', supported));
-      saveJournal({ self, feedback: feedback.trim(), followUp });
+      saveJournal({ self, feedback: feedback.trim() });
       props.onDone(true);
     } catch (err) {
       setError((err as Error).message);
@@ -93,33 +95,6 @@ export function Debrief(props: { socket: PracticeSocket | null; partner: string;
       />
       <hr />
 
-      <div className="label" style={{ marginTop: 0 }}>
-        Follow-up
-      </div>
-      <div className="q" style={{ marginTop: 0 }}>
-        Did a suitable opportunity arise?
-      </div>
-      <div className="choice2" role="radiogroup" aria-label="Did a suitable opportunity arise since your last practice?">
-        {(
-          [
-            ['yes', 'Yes, I checked in'],
-            ['notyet', 'Not yet'],
-          ] as const
-        ).map(([value, text]) => (
-          <button
-            key={value}
-            role="radio"
-            aria-checked={followUp === value}
-            className={`btn ${followUp === value ? 'on' : ''}`}
-            onClick={() => setFollowUp(followUp === value ? null : value)}
-          >
-            {text}
-          </button>
-        ))}
-      </div>
-      <p className="fine-note">Keep it general. Leave out names and details.</p>
-      <hr />
-
       <div className="pts">
         <div>
           <small>Base points</small>
@@ -147,8 +122,14 @@ export function Debrief(props: { socket: PracticeSocket | null; partner: string;
   );
 }
 
-/** After the debrief. */
-export function Thanks({ saved, onAgain, onHome }: { saved: boolean; onAgain: () => void; onHome: () => void }) {
+/** The day Home starts asking about the step, e.g. "Friday, 18 Dec". */
+function whenDue(dueAt: string): string {
+  return new Date(dueAt).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' });
+}
+
+/** After the debrief and the real-world step. */
+export function Thanks(props: { saved: boolean; step: StepResult; onAgain: () => void; onHome: () => void }) {
+  const { saved, step, onAgain, onHome } = props;
   return (
     <>
       <div className="wait">
@@ -164,6 +145,13 @@ export function Thanks({ saved, onAgain, onHome }: { saved: boolean; onAgain: ()
           {saved ? 'Your debrief is saved.' : 'Debrief skipped. Nothing was saved.'} Any rating bonus from your partner
           appears there too.
         </p>
+        {step.kind !== 'none' && (
+          <p className="thanks-step">
+            {step.kind === 'open' ? 'You already have a step this week: ' : 'Your step: '}“{STEP_TEXT[step.step.action]}”.
+            <br />
+            {step.step.due ? 'Home asks how it went.' : `Home asks how it went from ${whenDue(step.step.dueAt)}.`}
+          </p>
+        )}
       </div>
       <div className="row2b">
         <button className="btn primary" onClick={onHome}>

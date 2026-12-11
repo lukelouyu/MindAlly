@@ -31,7 +31,7 @@ ANTHROPIC_API_KEY=your_anthropic_api_key
 
 Open **Let’s practise** in two browser profiles or on two devices. Both learners accept the practice rules. One creates a room, the other enters the code, and both select **Ready**. Ask for **AI Hint** and choose **Use hint** to put the suggestion in the draft. When either learner sends a message, the server runs local safety rules and asks Claude about messages that pass those rules.
 
-The hint coaches one move and suggests one reply you can use, edit or ignore. It answers the partner's latest message: it acknowledges a worry without guessing the outcome, accepts a request for space, and offers one small idea when asked for advice. To check hint quality, run `npm run hint:eval`. It covers 31 fictional conversations in `server/scripts/hintCases.ts`: the core cases (exam worry, space, advice, off-topic), themes from the team's peer interviews, scenarios adapted from peer-support boundary training and the NICRO teen peer-pressure workbook, and one case per listening skill from two peer-support guides (Betsy Lehman Center quick reference, CBM Global). Those guides' skills (reflect, affirm, normalise, encourage, empower, follow up) are also in Claude's hint instructions, and each hint's coaching names the skill it uses. It prints each suggestion, whether it came from Claude or the reviewed fallback (and why it fell back), and any problems. The same cases run in `npm test` with Claude mocked.
+The hint coaches one move and suggests one reply you can use, edit or ignore. It answers the partner's latest message: it acknowledges a worry without guessing the outcome, accepts a request for space, and offers one small idea when asked for advice. When the partner asks about support ("who could I talk to?", "should I see a counsellor?"), the listener's hint also lists entries from the Find Support directory, with an **Open Find Support** button. The server picks them from `server/seed/support.json` to fit what was said: an online option if they worry people will find out, peer supporters if they want someone their age, a 24/7 line first if they need someone now. Claude may name only those entries, never another service, number or link (`server/src/supportHints.ts`). To check hint quality, run `npm run hint:eval`. It covers 38 fictional conversations in `server/scripts/hintCases.ts`: the core cases (exam worry, space, advice, off-topic), themes from the team's peer interviews, scenarios adapted from peer-support boundary training and the NICRO teen peer-pressure workbook, and one case per listening skill from two peer-support guides (Betsy Lehman Center quick reference, CBM Global). Those guides' skills (reflect, affirm, normalise, encourage, empower, follow up) are also in Claude's hint instructions, and each hint's coaching names the skill it uses. It prints each suggestion, whether it came from Claude or the reviewed fallback (and why it fell back), and any problems. The same cases run in `npm test` with Claude mocked.
 
 Use fictional inputs. When AI is enabled, the server sends Claude the fictional scenario, the assigned role, up to three recent turns, and the candidate message for moderation. The consent screen discloses model processing. Local rules screen for common identifiers first, and the server keeps the conversation in memory until the round changes or ends. With AI disabled, or if a request fails, practice uses local rules and reviewed hints. The hint card shows which source it used.
 
@@ -45,6 +45,7 @@ The local rules also hold phrases that make peer support feel unsafe: encouragin
 | `npm test` | Server tests (Vitest), using an in-memory database |
 | `npm run typecheck` | TypeScript checks for server and client |
 | `npm run hint:eval` | Runs the synthetic AI Hint cases against Claude (or the reviewed hints when AI is off) |
+| `npm run moderator:key -- "Name"` | Makes a moderator key for the moderator console (see Reports and moderation) |
 | `npm run content:seed` | Checks the JSON files in `server/seed` and writes them into the database. Run it after editing any of them |
 | `npm run build` then `npm start` | Production: the server also serves the built client on one port (`PORT`, default 8787) |
 
@@ -77,6 +78,23 @@ npm run partner -- --code ABC234
 ```
 
 Other options: `--role listener` (the partner listens first), `--minutes 7` (match only 7-minute rounds), `--new` (a brand-new identity with a new alias), and `--demo 2` (act as demo user 2 while `npm run demo:start` is running). The partner keeps the same identity between runs in `server/data/test-partner.json`, which Git ignores.
+
+## Testing without session limits
+
+The server enforces the pitch's limits: at most 5 practice sessions in any 5 hours, at most 2 of them in Friend Mode. Developers and testers control them from outside the app. There is deliberately no button for this in the app.
+
+- **Turn the limits off** on your own development server by adding `SESSION_LIMITS=off` to `app/.env`, then restart `npm run dev`. The server prints a warning while they are off, and the Pairing screen hides the usage line. This only works with `npm run dev` or the demo; any other server ignores it, so a real deployment always enforces the limits.
+- **Start the count again** without turning the limits off. This keeps points and completed rounds, and works while the dev server runs:
+
+```powershell
+npm run limits:reset
+```
+
+```powershell
+npm run limits:reset -- "Clever Seal"
+```
+
+The first clears everyone's session history in the local database; the second clears it only for learners with that alias. The two-learner page (`/duo.html`) also has **New identity**, which gives a fresh learner with no history.
 
 ## Rehearse the finals demo
 
@@ -138,6 +156,102 @@ npm run demo:reset
 
 Each finished round is saved in the `completed_rounds` table, with a session ID (not the room code), the round number, the listener, the talker and the completion time. Chat text is never stored there. A round counts only when its timer runs out: a declined, expired or disconnected round does not count.
 
+## Reports and moderation
+
+When a learner taps **Report**, the server saves the reason, both aliases and the last 20 messages of that practice (the only chat text MindAlly ever stores). Moderators read and close reports in the **moderator console**, a separate page that no learner screen links to: `/moderator.html` (<http://localhost:5173/moderator.html> with `npm run dev`).
+
+**Access.** The console is switched off until a moderator key is configured, and the API answers 404 until then. To add a moderator, run this from this folder:
+
+```powershell
+npm run moderator:key -- "Ms Tan"
+```
+
+It prints a random key once, for you to give that moderator privately, and a `MODERATOR_KEYS=Name:hash` line to put in `.env`. Restart the server after editing `.env`. The `.env` file holds only the SHA-256 hash, so a copy of it lets nobody in. Join several moderators with commas, for example `MODERATOR_KEYS=Ms Tan:hash1,Mr Lim:hash2`. To revoke a moderator, delete their entry and restart. The console sends the key in an `X-Moderator-Key` header. Learner tokens are never accepted, so a learner who calls the moderator API gets 401. The page keeps the key only while the tab is open; reloading signs out. Answers are sent with `Cache-Control: no-store`.
+
+**Review.** The console lists open reports, oldest first. Opening one shows the reason, time, aliases and transcript. **Mark reviewed** records one outcome from a fixed list, together with the moderator's name and the time:
+
+- No rule broken: no action
+- Rule broken: warning recorded
+- Safety concern: escalated to a responsible adult (follow the pilot's escalation pathway outside the app)
+- Duplicate or mistaken report
+
+A report can be reviewed only once, so a second moderator gets "already reviewed" instead of overwriting the first decision. The outcome is a record only: the app does not yet warn or block a learner by itself.
+
+**Retention policy.**
+- A reviewed report's transcript is deleted **30 days after the review**.
+- An unreviewed report's transcript is deleted **90 days after the report**, so nothing is kept forever even if nobody reviews it. The report then stays open without its transcript.
+- After deletion the row keeps the reason, aliases, times, outcome and reviewer, but no chat text.
+- The server applies the policy when it starts and then every hour. The periods are `REPORT_RETENTION` in `server/src/db.ts`, and the timer is in `server/src/moderation.ts`.
+- The console shows, for each report, when its transcript will be deleted.
+
+## Settings and optional accounts
+
+MindAlly still works without an account: a new device gets a random token and a generated alias, and can practise straight away. An account is optional. It keeps the learner's points, rounds and streak and lets them sign in on another device.
+
+**Settings.** The round profile icon on Home opens Settings (`#/settings`). The screen shows:
+- the alias, with **New alias**, which picks another generated alias (it is never typed, so a real name can't reach a practice chat this way);
+- the learner's numbers (practising since, streak, rounds);
+- for a guest, **Create account** and **I already have an account**;
+- with an account, the username and school level (both editable), **Change password** and **Sign out**.
+
+Home also shows a guest a small "Keep your progress" card with **Create account**. **Not now** hides it on that device.
+
+**What an account holds.** Many learners are under 18 and the PDPA applies, so an account holds very little:
+- a **username** the learner makes up (3–20 letters, numbers or `_`, starting with a letter; case is ignored when comparing);
+- a **password**, stored only as a salted **scrypt** hash (`N = 2^15`, `server/src/account.ts`);
+- optionally, a **school level** (Secondary, JC / MI, Poly / ITE, University, Working adult), which presets Find Support's "I am a…" filter.
+
+There is no real name, no email and no school name. The username is never sent to a practice partner or shown in reports: partners and moderators only ever see the alias. Without an email there is **no password reset**, and the screens say so.
+
+**How it links.** Creating an account attaches it to the device's current identity (migration 9, table `accounts`), so nothing is copied and progress carries over. Signing in on another device gives that device its own random token, stored only as a SHA-256 hash in `device_tokens`. Practice accepts it like any device token. A guest identity that was on that device stays behind with its own progress; the Sign in screen warns about this when the guest has points. Signing out stops that device's token working and starts a fresh guest. Changing the password signs out every other device.
+
+**Abuse limits.** After 5 wrong passwords for a username, sign-in for that username is locked for 15 minutes (in memory, `SignInThrottle`). An unknown username takes as long to refuse as a wrong password and gets the same answer, so sign-in doesn't reveal which usernames exist (Create account still says when a username is taken, because the learner has to pick another). Account answers are sent with `Cache-Control: no-store`, and passwords are never logged.
+
+| Route | What it does |
+| --- | --- |
+| `POST /api/account` | Create an account for this device's identity: `{ username, password, schoolLevel? }` |
+| `POST /api/account/sign-in` | `{ username, password }`. Returns a new device token and the learner's details |
+| `PATCH /api/account` | Change `username` and/or `schoolLevel` |
+| `POST /api/account/password` | `{ currentPassword, newPassword }`. Other devices are signed out |
+| `POST /api/account/sign-out` | This device's token stops working (refused for a guest, whose progress would be lost) |
+| `POST /api/me/alias` | Pick a new generated alias |
+
+Tests: `server/test/account.test.ts`.
+
+## Account tracker for admins
+
+A separate, key-protected page for looking up every account and keeping its data correct: `/admin.html` (<http://localhost:5173/admin.html> with `npm run dev`). No learner screen links to it.
+
+**Access.** Admin keys are **separate from moderator keys**, so someone who reviews reports can't see or change accounts. The tracker is switched off until a key is configured, and its API answers 404 until then. To add an admin, run this from this folder:
+
+```powershell
+npm run admin:key -- "Mr Lim"
+```
+
+It prints a random key once, for you to give that admin privately, and an `ADMIN_KEYS=Name:hash` line for `.env`. Restart the server after editing `.env`. Only the SHA-256 hash is stored. Join several admins with commas, and delete an entry to revoke it. The page sends the key in an `X-Admin-Key` header and keeps it only while the tab is open. Learner tokens and moderator keys get 401.
+
+**What it shows.** Every account, newest first, with a search by part of a username or alias. For each account: username, alias, school level, when it was created, last sign-in, how many other devices are signed in, rounds and points, and its status. It never shows a password hash or a device token.
+
+**What an admin can change.** Each change asks for confirmation:
+- **Correct the username or school level**, for example a username that is someone's real name.
+- **Set a temporary password**, the only recovery path because there is no email. The server makes a random one (like `k7dm-q2xh-9wfa`) and shows it once. The old password stops working and every device is signed out. When the learner signs in with it, Settings asks them to choose their own.
+- **Lock or unlock.** A locked account is signed out everywhere and can't sign in. The learner sees "This account is locked", and only after a correct password, so the lock doesn't reveal that the username exists.
+- **Delete the account**, for example for a PDPA request. The admin types the username to confirm. The username, password and school level are removed, and devices that signed in with the password are signed out. The device that created the identity carries on as a guest with its points; nothing links it to a username any more.
+
+**Audit log.** Every change is recorded in `account_audit` (migration 10) with the admin's name, the time, the identity and the kind of change. For corrections it records only which fields changed. It never stores a password, the old or new username, or anything once an account is deleted beyond its alias. The tracker shows each account's log and the 100 latest changes.
+
+| Route (all need `X-Admin-Key`) | What it does |
+| --- | --- |
+| `GET /api/admin/accounts?q=` | List or search accounts |
+| `GET /api/admin/accounts/:id` | One account and its audit log |
+| `PATCH /api/admin/accounts/:id` | Correct `username` and/or `schoolLevel` |
+| `POST /api/admin/accounts/:id/temporary-password` | New temporary password, shown once |
+| `POST /api/admin/accounts/:id/lock`, `/unlock` | Lock or unlock |
+| `DELETE /api/admin/accounts/:id` | Delete the account |
+| `GET /api/admin/audit` | The 100 latest admin changes |
+
+Code: `server/src/accountAdmin.ts`, `client/admin.html`, `client/src/admin/`. Tests: `server/test/accountAdmin.test.ts`.
+
 ## Folders
 
 | Path | Contents |
@@ -145,7 +259,12 @@ Each finished round is saved in the `completed_rounds` table, with a session ID 
 | `server/src/protocol.ts` | Shared types: the contract between server and client |
 | `server/src/routes.ts` | REST API |
 | `server/src/db.ts` | All SQL. The database file is `server/data/mindally.sqlite` and is ignored by Git |
+| `server/src/moderation.ts` | Moderator key check and the report retention timer |
+| `client/moderator.html`, `client/src/moderator/` | Moderator console page (not linked from the learner app) |
 | `server/src/identity.ts` | Anonymous device identity and generated aliases |
+| `server/src/account.ts` | Optional accounts: password hashing (scrypt), validation, sign-in lockout |
+| `server/src/accountAdmin.ts` | Account tracker API for admins (ADMIN_KEYS) |
+| `client/admin.html`, `client/src/admin/` | Account tracker page (not linked from the learner app) |
 | `server/seed/` | App content as JSON: Home header lines (`home.json`), coping strategies (`strategies.json`) and the Find Support directory (`support.json`, **re-check entries before a pilot**). Loaded into SQLite by `npm run content:seed`; a new database is filled automatically |
 | `server/src/content.ts` | Checks the seed files and loads them into the database |
 | `server/safety/unsafe-phrases.md` | Phrases held in practice chat, read by `server/src/unsafePhrases.ts` |

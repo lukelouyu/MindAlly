@@ -11,7 +11,7 @@
 import { config } from '../src/config.ts';
 import { createPracticeAI } from '../src/practiceAI.ts';
 import { reviewedHint } from '../src/practiceSafety.ts';
-import { ALL_HINT_CASES, judgeHint } from './hintCases.ts';
+import { ALL_HINT_CASES, caseSupport, judgeHint } from './hintCases.ts';
 
 const keySet = Boolean(process.env.ANTHROPIC_API_KEY?.trim());
 console.log(`MINDALLY_AI=1: ${process.env.MINDALLY_AI === '1' ? 'yes' : 'no'}. ANTHROPIC_API_KEY set: ${keySet ? 'yes' : 'no'}.`);
@@ -42,7 +42,9 @@ const ai = config.practiceAI ? createPracticeAI(config.practiceAI, request) : nu
 let failures = 0;
 for (const testCase of ALL_HINT_CASES) {
   why = '';
-  const hint = (await ai?.hint('listener', testCase.messages)) ?? reviewedHint('listener', testCase.messages);
+  const support = caseSupport(testCase); // as the server does: Find Support entries when they ask about support
+  const chosen = (await ai?.hint('listener', testCase.messages, support)) ?? reviewedHint('listener', testCase.messages, support);
+  const hint = support ? { ...chosen, support: support.entries } : chosen;
   const problems = judgeHint(testCase, hint);
   failures += problems.length ? 1 : 0;
   console.log(`${problems.length ? 'FAIL' : 'PASS'}  ${testCase.name}`);
@@ -50,6 +52,7 @@ for (const testCase of ALL_HINT_CASES) {
   console.log(`  Source: ${hint.source === 'ai' ? 'Claude' : 'reviewed fallback'}${ai && hint.source === 'reviewed' ? ` (because ${why || 'of a timeout'})` : ''}`);
   console.log(`  Coaching: ${hint.coaching}`);
   console.log(`  Suggestion: ${hint.suggestion}`);
+  if (hint.support) console.log(`  Find Support: ${hint.support.map((entry) => entry.name).join(', ')}`);
   for (const problem of problems) console.log(`  Problem: ${problem}`);
   console.log();
 }

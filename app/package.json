@@ -18,9 +18,12 @@
     "demo:links": "npm run demo:links -w server --",
     "demo:start": "npm run demo:start -w server",
     "demo:load": "npm run demo:load -w server --",
+    "limits:reset": "npm run limits:reset -w server --",
     "content:seed": "npm run content:seed -w server",
     "partner": "npm run partner -w server --",
-    "hint:eval": "npm run hint:eval -w server"
+    "hint:eval": "npm run hint:eval -w server",
+    "moderator:key": "npm run moderator:key -w server --",
+    "admin:key": "npm run admin:key -w server --"
   },
   "devDependencies": {
     "concurrently": "^9.1.2"

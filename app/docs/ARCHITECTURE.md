@@ -28,9 +28,9 @@ Friend Mode is implemented through two rounds, with the optional Claude integrat
 
 ## 3. Privacy decisions
 
-- **No accounts, no names.** Each device gets a random token and a generated alias such as "Calm Otter". The PRD rules out profiles and the test plan (Q01) says no login.
+- **No names; accounts optional.** Each device gets a random token and a generated alias such as "Calm Otter", and can practise without logging in (test plan Q01). A learner may add an optional account (made-up username, scrypt-hashed password, optional school level; no real name or email) to keep progress across devices. Practice partners and moderators only ever see the alias. See the README, "Settings and optional accounts".
 - **Chat lives in memory only** and is dropped when the session ends (PRD: "routine chat is deleted at session end").
-- **One exception: reports.** When a learner taps Report, the last 20 messages are saved with the report so a human moderator can review it. Learners are told this on the Report sheet.
+- **One exception: reports.** When a learner taps Report, the last 20 messages are saved with the report so a human moderator can review it. Learners are told this on the Report sheet. Transcripts are deleted 30 days after review, or after 90 days if never reviewed (README: Reports and moderation).
 - **Moderation flags** store the kind (`personal_info`, `unsupportive`, `crisis`) and source (`rule` or `ai`), never the message text.
 - The safety briefing discloses that Claude can process practice messages. The server screens for common identifiers before sending the fictional scenario, role and up to three recent turns. This screening is pattern-based and can miss identifiers. Confirm provider retention terms before any real pilot.
 
@@ -62,7 +62,6 @@ Friend Mode is implemented through two rounds, with the optional Claude integrat
 
 ## 6. What v0.1 deliberately leaves out
 
-- **Moderator console.** Reports are stored in the `reports` table, and a reviewer reads them with a SQL client for now. A small admin page is the next task.
 - **Real prize redemption.** Points are tracked, and tiers and amounts are still open decisions for the business lead.
 - **Course, Ask a counsellor and forum.** These are later phases in the proposal.
 - **Horizontal scaling.** Matchmaking and live sessions are in one process's memory, which is plenty for a 20–24-person pilot.
@@ -77,4 +76,5 @@ Friend Mode is implemented through two rounds, with the optional Claude integrat
 | `MINDALLY_AI_MODEL` | `claude-haiku-5-5` | Claude model ID with structured output support |
 | `MINDALLY_DB` | `data/mindally.sqlite` | SQLite file path |
 | `ROUND_SECONDS` | none | Overrides 5 and 10 minute rounds. Use for testing only |
+| `MODERATOR_KEYS` | none | Moderators allowed into `/moderator.html`, as `Name:sha256-of-key` entries joined by commas (`npm run moderator:key`). Empty: console off |
 | `FOLLOWUP_HOURS` | `168` | Hours until the one-week check-in shows. Use `0` for demos |

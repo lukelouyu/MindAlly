@@ -112,6 +112,17 @@ describe('Friend practice with AI', () => {
     expect(findUserByToken(db, b.token)?.pointsBase).toBe(60);
   });
 
+  it('adds Find Support entries to the listener’s hint when the talker asks about support', async () => {
+    const request = vi.fn<typeof fetch>().mockRejectedValue(new Error('provider unavailable'));
+    const { a, b } = await begin(request);
+    expect(await b.socket.emitWithAck('practice:send', 'Honestly I don’t know who I could talk to about it.')).toMatchObject({ ok: true });
+    const hint = await a.socket.emitWithAck('practice:hint');
+    expect(hint).toMatchObject({ ok: true, value: { source: 'reviewed', support: [{ name: 'CHAT (IMH)' }, { name: 'National mindline 1771' }] } });
+    expect(hint.ok && hint.value.suggestion).toMatch(/CHAT \(IMH\)/);
+    const talkerHint = await b.socket.emitWithAck('practice:hint'); // the talker plays a role: no referral list
+    expect(talkerHint.ok && talkerHint.value.support).toBeUndefined();
+  });
+
   it('ends the practice when a model flags apparent serious risk and keeps the sender’s reason private', async () => {
     const request = vi.fn<typeof fetch>().mockResolvedValueOnce(modelResponse({ category: 'end' }));
     const { a, b } = await begin(request);

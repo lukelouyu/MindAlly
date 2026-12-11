@@ -9,7 +9,9 @@ import { loadMe } from './api.ts';
 import { useRoute } from './router.ts';
 import { FindSupport } from './screens/FindSupport.tsx';
 import { Home } from './screens/Home.tsx';
+import { AccountForm } from './screens/AccountForm.tsx';
 import { Practice } from './screens/Practice.tsx';
+import { Settings } from './screens/Settings.tsx';
 import { Splash } from './Splash.tsx';
 
 export type MeState = { status: 'loading' } | { status: 'ready'; me: Me } | { status: 'error'; message: string };
@@ -39,10 +41,21 @@ export function App() {
     setMeState({ status: 'ready', me });
   }, []);
 
+  // Settings and the account screens hand back the learner's new details after a change.
+  const setMe = useCallback((me: Me) => setMeState({ status: 'ready', me }), []);
+  const schoolLevel = meState.status === 'ready' ? (meState.me.account?.schoolLevel ?? null) : null;
+
   let screen;
   switch (route) {
     case 'support':
-      screen = <FindSupport />;
+      screen = <FindSupport schoolLevel={schoolLevel} />;
+      break;
+    case 'settings':
+      screen = <Settings meState={meState} onMe={setMe} />;
+      break;
+    case 'register':
+    case 'sign-in':
+      screen = <AccountForm mode={route} meState={meState} onMe={setMe} />;
       break;
     case 'practice':
       screen = <Practice meState={meState} onRoundSaved={refreshMe} />;

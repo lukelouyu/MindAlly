@@ -1,0 +1,70 @@
+<!doctype html>
+<!--
+  Account tracker for admins: a separate page, not linked from any learner screen. It does
+  nothing without an admin key (ADMIN_KEYS on the server; see README "Account tracker for admins").
+  Development: http://localhost:5173/admin.html   Production: /admin.html
+  Its own Vite entry, like the moderator console, and it shares that page's look.
+-->
+<html lang="en-SG">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <title>MindAlly · account tracker</title>
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <style>
+      :root { --green: #154734; --cream: #f6f3ec; --ink: #1d2b24; --muted: #5d6b63; --line: #dcd6c8; --warn: #9a3412; }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: var(--cream); color: var(--ink); font: 15px/1.45 system-ui, -apple-system, 'Segoe UI', sans-serif; }
+      header { background: var(--green); color: #fff; padding: 14px 24px; display: flex; align-items: center; gap: 16px; }
+      header h1 { margin: 0; font-size: 18px; flex: 1; }
+      header button { border: 1px solid rgba(255, 255, 255, 0.4); background: transparent; color: #fff; }
+      main { max-width: 1100px; margin: 0 auto; padding: 20px 24px 40px; }
+      button { font: 600 14px system-ui, sans-serif; border-radius: 8px; padding: 8px 14px; cursor: pointer; border: 1px solid var(--line); background: #fff; color: var(--ink); }
+      button.primary { background: var(--green); border-color: var(--green); color: #fff; }
+      button:disabled { opacity: 0.5; cursor: default; }
+      input, select { font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+      .signin { max-width: 420px; margin: 60px auto; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 24px; }
+      .signin h2 { margin: 0 0 8px; font-size: 18px; }
+      .signin form { display: flex; gap: 8px; margin-top: 16px; }
+      .signin input { flex: 1; }
+      .muted { color: var(--muted); font-size: 13px; }
+      .error { color: var(--warn); font-weight: 600; }
+      .layout { display: grid; grid-template-columns: minmax(260px, 340px) 1fr; gap: 20px; align-items: start; }
+      .list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+      .list button { width: 100%; text-align: left; font-weight: 400; display: block; }
+      .list button[aria-current='true'] { border-color: var(--green); box-shadow: inset 3px 0 0 var(--green); }
+      .list b { display: block; }
+      .panel { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; }
+      .panel h2 { margin: 0 0 4px; font-size: 17px; }
+      dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 12px 0; }
+      dt { color: var(--muted); }
+      dd { margin: 0; }
+      .transcript { list-style: none; padding: 0; margin: 12px 0; display: flex; flex-direction: column; gap: 6px; max-height: 420px; overflow: auto; }
+      .transcript li { padding: 8px 10px; border-radius: 8px; background: var(--cream); white-space: pre-wrap; overflow-wrap: anywhere; }
+      .transcript li.talker { background: #e8f0ec; }
+      .transcript .role { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; display: block; }
+      .review { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 14px; }
+      .search { display: flex; gap: 8px; margin-bottom: 12px; }
+      .search input { flex: 1; min-width: 0; }
+      .tags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+      .tag { font-size: 11.5px; font-weight: 700; border-radius: 6px; padding: 1px 7px; background: #e8f0ec; color: var(--green); }
+      .tag.warn { background: #fdecdf; color: var(--warn); }
+      .edit { display: flex; gap: 8px; align-items: end; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 14px; }
+      .edit label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+      .actions { display: flex; gap: 8px; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 14px; margin-top: 14px; }
+      button.danger { border-color: var(--warn); color: var(--warn); }
+      .secret { margin-top: 12px; padding: 12px 14px; border-radius: 10px; background: #fdf3dc; }
+      .secret code { font-size: 20px; font-weight: 700; letter-spacing: 1px; user-select: all; }
+      .audit { list-style: none; margin: 8px 0 0; padding: 0; font-size: 13.5px; }
+      .audit li { padding: 6px 0; border-bottom: 1px solid var(--line); }
+      .panel h3 { margin: 18px 0 0; font-size: 15px; }
+      @media (max-width: 720px) { .layout { grid-template-columns: 1fr; } }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/admin/main.tsx"></script>
+  </body>
+</html>

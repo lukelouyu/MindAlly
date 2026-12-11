@@ -120,7 +120,7 @@ export function Splash({ onDone }: { onDone: () => void }) {
           <path className="splash-check" pathLength={1} d="M8.6 11.4l2.1 2 4.7-4.4" />
         </svg>
         <div className="splash-name">MindAlly</div>
-        <div className="splash-tag">Practise supporting a friend, together.</div>
+        <div className="splash-tag">Be a friend. Be a listener. Be a MindAlly</div>
       </div>
     </div>
   );

@@ -140,8 +140,9 @@ export function Chat(props: {
   socket: PracticeSocket;
   secondsLeft: number;
   ai: boolean;
+  onSupport: () => void; // opens the Find Support sheet over the chat
 }) {
-  const { room, socket, secondsLeft, ai } = props;
+  const { room, socket, secondsLeft, ai, onSupport } = props;
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const [hint, setHint] = useState<PracticeHint | null>(null);
@@ -298,6 +299,22 @@ export function Chat(props: {
               ? `${hint.coaching.replace(/[.:]?\s*$/, ':')} “${hint.suggestion}”`
               : `Stuck? Get a suggested line for the ${roleName(room.role)}.`}
           </p>
+          {/* They asked about support: options from the Find Support directory, chosen by the server. */}
+          {hint?.support && hint.support.length > 0 && (
+            <div className="hint-support">
+              <div className="hint-support-label">From Find Support</div>
+              <ul>
+                {hint.support.map((entry) => (
+                  <li key={entry.name}>
+                    <b>{entry.name}</b> · {entry.detail}
+                  </li>
+                ))}
+              </ul>
+              <button type="button" className="hint-support-open" onClick={onSupport}>
+                Open Find Support
+              </button>
+            </div>
+          )}
         </div>
       )}
 

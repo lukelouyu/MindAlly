@@ -6,7 +6,11 @@
 import type { AddressInfo } from 'node:net';
 import { io, type Socket } from 'socket.io-client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { findUserById, openDb, SESSION_LIMITS, sessionUsage, startPracticeSession, type Db } from '../src/db.ts';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { findUserById, NO_SESSION_LIMITS, openDb, SESSION_LIMITS, sessionUsage, startPracticeSession, type Db } from '../src/db.ts';
 import { createIdentity } from '../src/identity.ts';
 import { createMindAllyServer } from '../src/index.ts';
 import type { Me, PracticeClientEvents, PracticeServerEvents, PracticeSetup, PracticeState } from '../src/protocol.ts';
@@ -143,5 +147,71 @@ describe('session limits on the practice server', () => {
     const body = (await response.json()) as Me;
     expect(body.sessions).toMatchObject({ used: 2, limit: 5, friendUsed: 2, friendLimit: 2, windowHours: 5, blocked: { random: null } });
     expect(body.sessions.blocked.friend).toMatch(/Friend Mode is limited/);
+  });
+});
+
+// Developer and tester controls. Neither is reachable from the app itself.
+describe('switching limits off for testing (SESSION_LIMITS=off with npm run dev)', () => {
+  let running: ReturnType<typeof createMindAllyServer>;
+  let url: string;
+  const sockets: PracticeSocket[] = [];
+
+  beforeEach(async () => {
+    db = openDb(':memory:');
+    running = createMindAllyServer(db, { roundMs: 5000, idleMs: 5000, limits: NO_SESSION_LIMITS });
+    await new Promise<void>((resolve) => running.server.listen(0, '127.0.0.1', resolve));
+    url = `http://127.0.0.1:${(running.server.address() as AddressInfo).port}`;
+  });
+
+  afterEach(async () => {
+    for (const socket of sockets.splice(0)) socket.disconnect();
+    await running.io.close();
+    db.close();
+  });
+
+  it('lets a learner past both limits keep practising, and tells the app limits are off', async () => {
+    const { token, user } = createIdentity(db);
+    pastSessions(user.id, 2, 'friend'); // at both normal limits: 5 sessions, 2 of them Friend Mode
+    pastSessions(user.id, 3, 'random');
+    const socket: PracticeSocket = io(url, { auth: { token }, transports: ['websocket'], reconnection: false });
+    sockets.push(socket);
+    await new Promise<void>((resolve, reject) => {
+      socket.once('connect_error', reject);
+      socket.once('connect', resolve);
+    });
+    expect(await socket.timeout(1500).emitWithAck('practice:create', FRIEND)).toMatchObject({ ok: true });
+    const body = (await (await fetch(`${url}/api/me`, { headers: { Authorization: `Bearer ${token}` } })).json()) as Me;
+    expect(body.sessions).toMatchObject({ limitsOff: true, blocked: { random: null, friend: null } });
+  });
+});
+
+describe('npm run limits:reset', () => {
+  it('clears session history (all learners, or one alias) and keeps points', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'mindally-limits-'));
+    const file = path.join(dir, 'test.sqlite');
+    try {
+      db = openDb(file);
+      const one = createIdentity(db).user;
+      const two = createIdentity(db).user;
+      pastSessions(one.id, 2, 'friend');
+      pastSessions(two.id, 2, 'friend');
+      db.close();
+      const run = (...args: string[]) =>
+        execFileSync(process.execPath, ['--import', 'tsx', 'scripts/limits-reset.ts', ...args], { env: { ...process.env, MINDALLY_DB: file }, encoding: 'utf8' });
+
+      expect(run(one.alias)).toMatch(/Cleared \d+ session record/);
+      db = openDb(file);
+      expect(sessionUsage(db, one.id).used).toBe(0);
+      expect(sessionUsage(db, two.id).used).toBe(2); // only the named learner
+      expect(findUserById(db, one.id)?.pointsBase).toBe(120); // points kept
+      db.close();
+
+      run();
+      db = openDb(file);
+      expect(sessionUsage(db, two.id).used).toBe(0);
+    } finally {
+      db.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

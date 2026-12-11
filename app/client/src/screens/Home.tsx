@@ -9,6 +9,9 @@
  *
  * Everything in the header is real data: the streak and the profile come from /api/me (worked
  * out from saved rounds), and the greeting lines come from /api/home (server/seed/home.json).
+ * Under Let's practise, the optional 1-week check-in on the learner's real-world step (CheckInCard).
+ * The profile icon opens Settings. A guest (no account yet) also sees a small, dismissible
+ * "Create account" card; accounts are optional, so "Not now" hides it on this device.
  */
 import { useCallback, useEffect, useState } from 'react';
 import type { HomeContent } from '../../../server/src/protocol.ts';
@@ -18,9 +21,22 @@ import { Sheet } from '../components.tsx';
 import { Icon } from '../icons.tsx';
 import { PULL_TEXT, useHomeHeader } from '../useHomeHeader.ts';
 import { navigate } from '../router.ts';
+import { CheckInCard } from './CheckInCard.tsx';
 import { Strategies } from './Strategies.tsx';
 
-type OpenSheet = null | 'forum' | 'profile';
+type OpenSheet = null | 'forum';
+
+// Remembers "Not now" on the account card. Per slot, like the token, so duo.html's two learners differ.
+const SLOT = new URLSearchParams(window.location.search).get('slot');
+const ACCOUNT_CARD_KEY = `mindally.accountCardHidden${SLOT ? `.${SLOT}` : ''}`;
+
+function accountCardHidden(): boolean {
+  try {
+    return localStorage.getItem(ACCOUNT_CARD_KEY) === '1';
+  } catch {
+    return false; // storage blocked: show the card; "Not now" then hides it for this visit
+  }
+}
 
 /** Which greeting line fits the device's clock right now. */
 function partOfDay(hour = new Date().getHours()): keyof HomeContent['greetings'] {
@@ -34,6 +50,7 @@ export function Home({ meState, onRefresh }: { meState: MeState; onRefresh: () =
   const [sheet, setSheet] = useState<OpenSheet>(null);
   const [copy, setCopy] = useState<HomeContent | null>(null);
   const [contentVersion, setContentVersion] = useState(0); // bumped by pull-to-refresh: reload all content
+  const [hideAccountCard, setHideAccountCard] = useState(accountCardHidden);
   const me = meState.status === 'ready' ? meState.me : null;
   const show = (n: number | undefined) => (me ? String(n) : '–'); // a dash while loading
 
@@ -73,7 +90,7 @@ export function Home({ meState, onRefresh }: { meState: MeState; onRefresh: () =
                 <Icon name="spark" />
                 {streak > 0 ? `${streak}-day streak` : 'Start a streak today'}
               </span>
-              <button className="home-ic" aria-label="Your profile" onClick={() => setSheet('profile')} disabled={!me}>
+              <button className="home-ic" aria-label="Your profile and settings" onClick={() => navigate('settings')} disabled={!me}>
                 <Icon name="user" />
               </button>
             </div>
@@ -132,6 +149,40 @@ export function Home({ meState, onRefresh }: { meState: MeState; onRefresh: () =
               <Icon name="heart" /> Let's practise
             </button>
 
+            {/* Shown only 7 days after a real-world step was chosen (server's clock). Waits for the
+                learner's identity, since a first visit has no token until /api/me answers. */}
+            {me && <CheckInCard reloadKey={contentVersion} />}
+
+            {/* Optional account, offered to guests. Practice works the same without one. */}
+            {me && !me.account && !hideAccountCard && (
+              <div className="card acct-card">
+                <div className="tag">Optional</div>
+                <h3>Keep your progress</h3>
+                <p>Create a free account to keep your points and streak, and sign in on another device. No name or email needed.</p>
+                <div className="acct-card-btns">
+                  <button className="btn primary small" onClick={() => navigate('register')}>
+                    Create account
+                  </button>
+                  <button
+                    className="btn small"
+                    onClick={() => {
+                      setHideAccountCard(true);
+                      try {
+                        localStorage.setItem(ACCOUNT_CARD_KEY, '1');
+                      } catch {
+                        // storage blocked: hidden for this visit only
+                      }
+                    }}
+                  >
+                    Not now
+                  </button>
+                </div>
+                <button className="acct-switch" onClick={() => navigate('sign-in')}>
+                  I already have an account
+                </button>
+              </div>
+            )}
+
             <nav aria-label="More">
               <button className="navrow" onClick={() => navigate('support')}>
                 <span className="ic">
@@ -152,33 +203,6 @@ export function Home({ meState, onRefresh }: { meState: MeState; onRefresh: () =
           </main>
         </div>
       </div>
-
-      {sheet === 'profile' && me && (
-        <Sheet label="Your profile" onClose={() => setSheet(null)}>
-          <div className="label" style={{ marginTop: 0 }}>
-            Your profile
-          </div>
-          <h3 className="profile-name">{me.alias}</h3>
-          <dl className="profile-facts">
-            <div>
-              <dt>Practising since</dt>
-              <dd>{new Date(me.joinedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}</dd>
-            </div>
-            <div>
-              <dt>Day streak</dt>
-              <dd>{me.streakDays}</dd>
-            </div>
-            <div>
-              <dt>Rounds done</dt>
-              <dd>{me.roundsDone}</dd>
-            </div>
-          </dl>
-          {copy && <p className="sheet-p">{copy.profileNote}</p>}
-          <button className="btn primary" onClick={() => setSheet(null)}>
-            Done
-          </button>
-        </Sheet>
-      )}
 
       {/* Same wording as the prototype's forum sheet (deck: "Forum (KIV)"). */}
       {sheet === 'forum' && (

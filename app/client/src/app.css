@@ -599,3 +599,52 @@ h1.home-hello { margin: 0; padding-top: 0; font-size: 40px; }
   .splash-heart, .splash-check { stroke-dashoffset: 0; }
   .splash-rise { transform: translate(-50%, 42%); }
 }
+
+/* Real-world step: the Thanks line about it, and the Home check-in's buttons while saving. */
+.wait p.thanks-step { font-size: 14px; line-height: 1.45; max-width: 300px; }
+.fbtns button:disabled { opacity: .6; cursor: default; }
+
+/* ---------- Optional account: Create account / Sign in forms, Settings, Home's account card ---------- */
+.acct { display: flex; flex-direction: column; gap: 14px; padding: 6px 0 24px; }
+.acct .sheet-p { margin: 0; }
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field label, .field-label { font-size: 14px; font-weight: 800; }
+.field small { font-size: 13px; color: var(--muted); line-height: 1.4; }
+.field small.bad { color: var(--red); }
+.field input {
+  height: 50px; padding: 0 14px; border-radius: 12px; border: 1.5px solid #dfe7e2; background: #fff;
+  font-size: 16px; /* 16px stops iPhones zooming in on focus */
+}
+.field input:focus { outline: none; border-color: var(--green); box-shadow: 0 0 0 3px rgba(21, 71, 52, .15); }
+.field input[aria-invalid='true'] { border-color: var(--red); }
+.field-pw { position: relative; display: flex; }
+.field-pw input { flex: 1; padding-right: 72px; min-width: 0; }
+.field-show {
+  position: absolute; right: 6px; top: 6px; bottom: 6px; padding: 0 12px; border: 0; border-radius: 8px;
+  background: var(--sage); font-size: 13px; font-weight: 800; cursor: pointer;
+}
+.field .opts { margin-top: 2px; }
+.acct-switch {
+  background: none; border: 0; padding: 6px; font-size: 14.5px; font-weight: 700; color: var(--green);
+  text-decoration: underline; text-underline-offset: 3px; cursor: pointer; align-self: center;
+}
+.acct-warn { margin: 0; background: #fdf3dc; border-radius: 12px; padding: 10px 14px; font-size: 13.5px; line-height: 1.45; }
+.acct .err { margin: 0; }
+
+.settings { display: flex; flex-direction: column; gap: 6px; padding-bottom: 24px; }
+.set-alias { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.set-alias .profile-name { margin: 0 0 2px; }
+.set-alias small { font-size: 13px; color: var(--muted); }
+.set-alias .btn.small { flex: none; gap: 6px; }
+.set-alias .btn.small svg { width: 18px; height: 18px; }
+.set-small { margin: 4px 0 0; font-size: 13px; color: var(--muted); line-height: 1.45; }
+.set-guest { display: flex; flex-direction: column; gap: 12px; }
+.set-guest h3, .set-guest p { margin: 0; }
+.set-rows .navrow { font-size: 17px; padding: 10px 0; }
+.set-sheet-btns { display: flex; gap: 10px; }
+
+.acct-card { margin: 8px 0 12px; display: flex; flex-direction: column; gap: 6px; }
+.acct-card h3 { margin: 2px 0 0; font-size: 18px; }
+.acct-card-btns { display: flex; gap: 10px; margin-top: 8px; }
+.acct-card-btns .btn.small { flex: 1; min-height: 44px; height: 44px; padding: 0 12px; box-shadow: none; }
+.acct-card .acct-switch { padding: 4px; font-size: 13.5px; }

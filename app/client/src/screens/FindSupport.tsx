@@ -6,7 +6,7 @@
  *      (the "digital to real-world support" bridge in the finals proposal)
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { CrisisLine, SupportDirectory, SupportService } from '../../../server/src/protocol.ts';
+import type { CrisisLine, SchoolLevel, SupportDirectory, SupportService } from '../../../server/src/protocol.ts';
 import { loadSupport } from '../api.ts';
 import { Sheet, Toast, TopBar, type ToastMessage } from '../components.tsx';
 import { Icon } from '../icons.tsx';
@@ -23,9 +23,21 @@ const FALLBACK_CRISIS: CrisisLine[] = [
   { name: 'Samaritans of Singapore (SOS)', detail: '24-hour hotline', actions: [{ label: 'Call 1767', href: 'tel:1767' }], source: '' },
 ];
 
-export function FindSupport() {
+/**
+ * `schoolLevel`: from the learner's optional account (Settings). When known, "I am a…" starts on
+ * it; the learner can change or clear it like any filter. Never waits for it: help shows at once.
+ */
+export function FindSupport({ schoolLevel = null }: { schoolLevel?: SchoolLevel | null }) {
   const [state, setState] = useState<LoadState>({ status: 'loading' });
-  const [filters, setFilters] = useState<Filters>(NO_FILTERS);
+  const [filters, setFilters] = useState<Filters>(() => (schoolLevel ? { ...NO_FILTERS, status: schoolLevel } : NO_FILTERS));
+  // Opened straight from a link, the learner's details arrive after this screen: apply the level
+  // then, unless they have already picked filters themselves.
+  const [presetDone, setPresetDone] = useState(Boolean(schoolLevel));
+  useEffect(() => {
+    if (presetDone || !schoolLevel) return;
+    setPresetDone(true);
+    setFilters((current) => (Object.values(current).every((v) => v === ANY) ? { ...current, status: schoolLevel } : current));
+  }, [schoolLevel, presetDone]);
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const [openFilter, setOpenFilter] = useState<FilterKey | null>(null);
 

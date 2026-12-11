@@ -13,9 +13,12 @@
     "demo:links": "tsx scripts/demo.ts links",
     "demo:start": "tsx scripts/demo.ts start",
     "demo:load": "tsx scripts/demo-load.ts",
+    "limits:reset": "tsx scripts/limits-reset.ts",
     "content:seed": "tsx scripts/seed-content.ts",
     "partner": "tsx scripts/test-partner.ts",
-    "hint:eval": "tsx scripts/hint-eval.ts"
+    "hint:eval": "tsx scripts/hint-eval.ts",
+    "moderator:key": "tsx scripts/moderator-key.ts",
+    "admin:key": "tsx scripts/admin-key.ts"
   },
   "dependencies": {
     "express": "^5.1.0",

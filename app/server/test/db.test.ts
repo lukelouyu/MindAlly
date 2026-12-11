@@ -38,10 +38,14 @@ describe('migrations', () => {
 
   it('is safe to open the same database again', () => {
     const file = tempDbPath();
-    openDb(file).close();
+    const version = (db: ReturnType<typeof openDb>) =>
+      (db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version;
+    const first = openDb(file);
+    const migrated = version(first);
+    first.close();
     const db = openDb(file); // would throw "duplicate column" if migration 2 ran twice
-    const { user_version } = db.prepare('PRAGMA user_version').get() as { user_version: number };
-    expect(user_version).toBe(6); // migration 6 added session_starts (session limits);
+    expect(version(db)).toBe(migrated); // opening again runs nothing new
+    expect(migrated).toBeGreaterThanOrEqual(8); // 6: session_starts (limits), 7: real_world_steps, 8: report review and retention
     db.close();
   });
 });

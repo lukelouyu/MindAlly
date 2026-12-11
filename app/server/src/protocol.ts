@@ -8,14 +8,86 @@
 
 // ---------------------------------------------------------------- identity
 
-/** What the app knows about the person on this device. No real name, email or school. */
+/**
+ * What the app knows about the person on this device. Never a real name, email or school name:
+ * at most a made-up username and a school level, and only if they created an account.
+ */
 export interface Me {
-  alias: string; // generated, e.g. "Calm Otter"
+  alias: string; // generated, e.g. "Calm Otter"; the only name a practice partner ever sees
   points: { base: number; bonus: number };
   roundsDone: number; // practice rounds completed, shown on Home
   streakDays: number; // days in a row (to today or yesterday, Singapore time) with a completed round
   joinedAt: string; // ISO 8601 time this anonymous identity was created
   sessions: SessionAllowance; // practice sessions left in the rolling window (slide 15 limits)
+  account: AccountInfo | null; // null: practising anonymously (no account yet)
+}
+
+// ---------------------------------------------------------------- optional account (server/src/account.ts)
+
+/** School levels, the same ids as Find Support's "I am a…" filter (client/src/supportFilters.ts). */
+export const SCHOOL_LEVELS = ['sec', 'jc', 'poly', 'uni', 'work'] as const;
+export type SchoolLevel = (typeof SCHOOL_LEVELS)[number];
+
+/** 3–20 letters, digits or _, starting with a letter. Made up by the learner, not their real name. */
+export const USERNAME_PATTERN = /^[A-Za-z][A-Za-z0-9_]{2,19}$/;
+export const PASSWORD_MIN = 8;
+export const PASSWORD_MAX = 128;
+
+export interface AccountInfo {
+  username: string;
+  schoolLevel: SchoolLevel | null; // null: prefer not to say
+  createdAt: string; // ISO 8601
+  mustChangePassword: boolean; // signed in with a temporary password from an admin: Settings asks for a new one
+}
+
+// ---------------------------------------------------------------- account tracker for admins (admin.html)
+
+/** One account as the tracker shows it. Never a password hash or a device token. */
+export interface AdminAccount {
+  userId: string;
+  username: string;
+  alias: string;
+  schoolLevel: SchoolLevel | null;
+  createdAt: string;
+  lastSignInAt: string | null;
+  lockedAt: string | null;
+  mustChangePassword: boolean;
+  otherDevices: number; // devices signed in with the password (the one that made the identity not counted)
+  roundsDone: number;
+  points: number;
+}
+
+export const ACCOUNT_AUDIT_ACTIONS = ['edit', 'temp_password', 'lock', 'unlock', 'delete'] as const;
+export type AccountAuditAction = (typeof ACCOUNT_AUDIT_ACTIONS)[number];
+
+/** A line of the tracker's audit log: who changed what, when. Never a password or an old username. */
+export interface AccountAuditEntry {
+  id: number;
+  at: string;
+  admin: string;
+  action: AccountAuditAction;
+  fields: string | null; // for 'edit': which fields changed, e.g. "username, school level"
+  alias: string;
+  username: string | null; // null once the account has been deleted
+}
+
+/** POST /api/admin/accounts/:id/temporary-password: shown to the admin once, never stored in plain text. */
+export interface TemporaryPasswordResponse {
+  temporaryPassword: string;
+  account: AdminAccount;
+}
+
+/** POST /api/account (create, for this device's identity) */
+export interface RegisterRequest {
+  username: string;
+  password: string;
+  schoolLevel?: SchoolLevel | null;
+}
+
+/** PATCH /api/account: only the fields that change. */
+export interface UpdateAccountRequest {
+  username?: string;
+  schoolLevel?: SchoolLevel | null;
 }
 
 /** How many practice sessions this learner has used in the rolling window, and what is still open. */
@@ -25,8 +97,38 @@ export interface SessionAllowance {
   friendUsed: number;
   friendLimit: number;
   windowHours: number;
+  /** True on a development server started with SESSION_LIMITS=off: nothing is limited. */
+  limitsOff: boolean;
   /** Why a new session of each mode can't start now (shown on Pairing), or null when it can. */
   blocked: { random: string | null; friend: string | null };
+}
+
+// ---------------------------------------------------------------- real-world step and 1-week check-in
+
+/*
+ * After practice the learner may pick one small, voluntary step to try in real life (pitch slide 10).
+ * Only these fixed ids are stored, never free text, names or chat content. The words shown for
+ * each id live in the client (screens/practice/RealWorldStep.tsx).
+ */
+export const REAL_WORLD_ACTIONS = ['check_in', 'invite', 'share_support'] as const;
+export type RealWorldAction = (typeof REAL_WORLD_ACTIONS)[number];
+
+/** Answers to the check-in. `skipped` closes the step without saying what happened. */
+export const CHECK_IN_OUTCOMES = ['did_it', 'tried', 'no_chance', 'skipped'] as const;
+export type CheckInOutcome = (typeof CHECK_IN_OUTCOMES)[number];
+
+/** Days between choosing a step and Home asking how it went. */
+export const CHECK_IN_AFTER_DAYS = 7;
+
+/** GET /api/action: the learner's open step, if any. */
+export interface PendingStep {
+  action: RealWorldAction;
+  chosenAt: string; // ISO 8601, UTC
+  dueAt: string; // when the check-in opens: chosenAt + CHECK_IN_AFTER_DAYS
+  due: boolean; // true once dueAt has passed by the server's clock: Home shows the check-in
+}
+export interface PendingStepResponse {
+  step: PendingStep | null;
 }
 
 /** Returned once, when a device first opens the app. The client keeps the token. */
@@ -116,6 +218,37 @@ export interface ApiError {
   message: string; // plain-English text that is safe to show
 }
 
+// ---------------------------------------------------------------- moderation (moderator console)
+
+/**
+ * What a moderator decided about a report. A fixed list, so outcomes can be counted and no
+ * free text (which could hold personal details) is stored. The outcome is a record of the
+ * decision: the app does not yet act on it by itself (for example, it has no ban).
+ */
+export const REPORT_OUTCOMES = ['no_action', 'warned', 'escalated', 'duplicate'] as const;
+export type ReportOutcome = (typeof REPORT_OUTCOMES)[number];
+
+/** One report in the moderator's list of open reports. No chat text here. */
+export interface ReportSummary {
+  id: number;
+  createdAt: string; // ISO 8601, UTC
+  reason: ReportReason;
+  reporter: string; // alias
+  reported: string | null; // alias; null when the report was sent outside a practice
+  messageCount: number;
+}
+
+/** One report opened in the moderator console, with its transcript. */
+export interface ReportDetail extends ReportSummary {
+  status: 'open' | 'reviewed';
+  outcome: ReportOutcome | null;
+  reviewedAt: string | null;
+  reviewer: string | null; // the moderator's name from MODERATOR_KEYS
+  /** The saved messages, or null once the retention rule has deleted them. */
+  transcript: PracticeMessage[] | null;
+  transcriptDeletesAt: string | null; // when the retention rule will delete the transcript
+}
+
 export type PracticeRole = 'listener' | 'talker';
 /** Random Mode pairs two strangers with the same round length; Friend Mode uses a room code. */
 export type PracticeMode = 'random' | 'friend';
@@ -163,6 +296,14 @@ export interface PracticeHint {
   coaching: string;
   suggestion: string;
   source: 'ai' | 'reviewed';
+  /** Entries from the Find Support directory, when the partner asked about support (listener hints only). */
+  support?: HintSupport[];
+}
+
+/** One Find Support entry shown under a hint: a 24/7 crisis line or a service from the directory. */
+export interface HintSupport {
+  name: string;
+  detail: string; // one line: who it is for and how to reach it
 }
 
 export type PracticeResult<T = undefined> = { ok: true; value: T } | { ok: false; message: string };

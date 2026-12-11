@@ -4,10 +4,11 @@
  * this screen sends the learner's choices and shows whatever state the server sends back.
  *
  *   Pairing -> Quick safety check -> Waiting -> Scenario -> Round 1 -> Swap -> Round 2 -> Debrief
+ *   -> One real-world step (optional) -> Thanks
  *
  * Decline, Report and Find Support stay at the bottom of every step, as in the prototype.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { io } from 'socket.io-client';
 import type { PracticeState, SessionAllowance } from '../../../server/src/protocol.ts';
 import type { MeState } from '../App.tsx';
@@ -15,6 +16,7 @@ import { readToken } from '../api.ts';
 import { BottomLinks, Toast, TopBar, type ToastMessage } from '../components.tsx';
 import { navigate } from '../router.ts';
 import { Debrief, Thanks } from './practice/Debrief.tsx';
+import { RealWorldStep, type StepResult } from './practice/RealWorldStep.tsx';
 import { CodeSheet, Pairing, SafetyCheck, Waiting, type Choices } from './practice/Pairing.tsx';
 import { Chat, Ended, Paused, Scenario, Swap } from './practice/Session.tsx';
 import { ReportSheet, SupportSheet } from './practice/sheets.tsx';
@@ -58,7 +60,8 @@ function PracticeRoom({ token, sessions, onRoundSaved }: { token: string; sessio
   const [room, setRoom] = useState<PracticeState | null>(null);
   const [choices, setChoices] = useState<Choices>({ mode: 'random', role: 'listener', minutes: 5 });
   const [pending, setPending] = useState<Pending | null>(null);
-  const [thanks, setThanks] = useState<null | { saved: boolean }>(null);
+  // After the debrief: `step` is null while the real-world step screen is open, then what was chosen.
+  const [after, setAfter] = useState<null | { saved: boolean; step: StepResult | null }>(null);
   const [sheet, setSheet] = useState<OpenSheet>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -145,18 +148,21 @@ function PracticeRoom({ token, sessions, onRoundSaved }: { token: string; sessio
   const startOver = () => {
     setRoom(null);
     setPending(null);
-    setThanks(null);
+    setAfter(null);
     setError('');
   };
 
   const phase = room?.phase;
   const active = Boolean(room && phase !== 'ended' && phase !== 'waiting'); // paired and practising
-  const debriefing = phase === 'ended' && room?.endReason === 'completed' && !thanks;
+  const debriefing = phase === 'ended' && room?.endReason === 'completed' && !after;
+  const choosingStep = Boolean(after && !after.step);
+  const stepDone = useCallback((step: StepResult) => setAfter((a) => a && { ...a, step }), []);
 
   function back() {
     if (active) say('Use Decline to leave. It ends the practice, and you keep your base points.');
     else if (phase === 'waiting') cancel();
     else if (debriefing) say('Tap Skip to leave the debrief.');
+    else if (choosingStep) stepDone({ kind: 'none' }); // back = "Not this week": nothing is saved
     else if (pending && !room) setPending(null);
     else navigate('home');
   }
@@ -166,14 +172,16 @@ function PracticeRoom({ token, sessions, onRoundSaved }: { token: string; sessio
   if (pending && !room) title = 'Before you start';
   if (phase === 'preview') title = 'Practice';
   if (phase === 'chat' || phase === 'paused' || phase === 'swap') title = `Round ${room!.round} of 2`;
-  if (phase === 'ended') title = debriefing ? 'Debrief' : thanks ? 'Well done' : 'Practice ended';
+  if (phase === 'ended') title = debriefing ? 'Debrief' : choosingStep ? 'One real-world step' : after ? 'Well done' : 'Practice ended';
   const showTimer = phase === 'preview' || phase === 'chat' || phase === 'swap' || phase === 'paused';
 
   let content;
-  if (thanks) {
-    content = <Thanks saved={thanks.saved} onAgain={startOver} onHome={() => navigate('home')} />;
+  if (after?.step) {
+    content = <Thanks saved={after.saved} step={after.step} onAgain={startOver} onHome={() => navigate('home')} />;
+  } else if (after) {
+    content = <RealWorldStep onDone={stepDone} />;
   } else if (room && debriefing) {
-    content = <Debrief socket={socketRef.current} partner={room.partner ?? 'your partner'} onDone={(saved) => setThanks({ saved })} />;
+    content = <Debrief socket={socketRef.current} partner={room.partner ?? 'your partner'} onDone={(saved) => setAfter({ saved, step: null })} />;
   } else if (room?.phase === 'ended') {
     content = <Ended reason={room.endReason ?? 'disconnected'} onAgain={startOver} onHome={() => navigate('home')} onSupport={() => setSheet('support')} />;
   } else if (room?.phase === 'waiting') {
@@ -181,7 +189,7 @@ function PracticeRoom({ token, sessions, onRoundSaved }: { token: string; sessio
   } else if (room?.phase === 'preview') {
     content = <Scenario room={room} onReady={ready} />;
   } else if (room?.phase === 'chat' && socketRef.current) {
-    content = <Chat key={`${room.code}:${room.round}`} room={room} socket={socketRef.current} secondsLeft={secondsLeft} ai={Boolean(ai)} />;
+    content = <Chat key={`${room.code}:${room.round}`} room={room} socket={socketRef.current} secondsLeft={secondsLeft} ai={Boolean(ai)} onSupport={() => setSheet('support')} />;
   } else if (room?.phase === 'swap') {
     content = <Swap room={room} onReady={ready} />;
   } else if (room?.phase === 'paused') {

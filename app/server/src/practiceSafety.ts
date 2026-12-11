@@ -1,4 +1,5 @@
 import type { PracticeHint, PracticeMessage, PracticeRole, SafetyCategory } from './protocol.ts';
+import type { SupportPick } from './supportHints.ts';
 import { matchUnsafePhrase, phraseGroups } from './unsafePhrases.ts';
 
 // Read the unsafe phrase list now, so a broken server/safety/unsafe-phrases.md stops startup.
@@ -93,7 +94,8 @@ function builtInCheck(text: string, role: PracticeRole): SafetyCategory {
   return 'allow';
 }
 
-export function reviewedHint(role: PracticeRole, messages: PracticeMessage[]): PracticeHint {
+/** `support`: Find Support entries chosen for the partner's latest message (see supportHints.ts), if it asks about support. */
+export function reviewedHint(role: PracticeRole, messages: PracticeMessage[], support: SupportPick | null = null): PracticeHint {
   const opening = messages.length === 0;
   if (role === 'talker') {
     return opening
@@ -109,7 +111,7 @@ export function reviewedHint(role: PracticeRole, messages: PracticeMessage[]): P
   if (!latest) return hint('Give them a moment to answer.', 'No rush. Take your time.');
   // A short "yeah" only means "yes, I'll talk" if the listener had just asked that.
   const lastAsk = messages.findLast((message) => message.role === 'listener')?.text ?? '';
-  let chosen = listenerHint(latest, ASKED_TO_TALK.test(lastAsk));
+  let chosen = listenerHint(latest, ASKED_TO_TALK.test(lastAsk), support);
   // They said the last reply missed the point: own it briefly, then answer what they meant.
   if (CORRECTS_YOU.test(latest)) {
     chosen = hint(`They corrected you, so own it briefly. ${chosen.coaching}`, `Sorry, I got that wrong. ${chosen.suggestion}`);
@@ -133,13 +135,34 @@ export function sameLine(a: string, b: string): boolean {
   return plain(a) === plain(b);
 }
 
+/**
+ * Refer (the R in B.A.S.E.R.): they asked about support, so name one real option from the Find
+ * Support directory and offer to help with the step. The name and who it is for come from the
+ * directory, never from the partner's words.
+ */
+function referHint(latest: string, support: SupportPick): PracticeHint {
+  const lowerFirst = (text: string) => text.replace(/^Your\b/, 'your'); // mid-sentence; keeps names like eC2.sg
+  if (support.urgent || !support.service) {
+    const line = support.entries[0]?.name ?? 'National mindline 1771';
+    return hint('Refer: they need someone now, so point to a 24/7 line and stay with them.', `That sounds like a lot to carry right now. ${line} is free and there 24/7, and I can stay with you while you reach out.`);
+  }
+  const { service } = support;
+  const name = lowerFirst(service.name);
+  if (WORRIED.test(latest)) {
+    const easier = service.area.includes('online') ? ' and online, so you could start without anyone seeing' : '';
+    return hint('Refer: take the worry seriously, name one option and offer to help with the step.', `That worry makes sense. ${service.name} is free${easier}, and I could go with you or help you reach out.`);
+  }
+  return hint('Refer: name one option from Find Support and offer to help them take the step.', `That’s a really good step to think about. One option is ${name}, free for ${service.who.charAt(0).toLowerCase()}${service.who.slice(1)}. Want to look at it together?`);
+}
+
 /** The reviewed listener hint for the talker's latest message, chosen by cues in it. */
-function listenerHint(latest: string, askedToTalk: boolean): PracticeHint {
+function listenerHint(latest: string, askedToTalk: boolean, support: SupportPick | null): PracticeHint {
   if (ASKS_FOR_SPACE.test(latest)) return hint('They asked for space. Respect it and leave the door open.', 'Of course, no pressure. I’m here whenever you feel like talking.');
   // Boundary dilemmas from peer-support training: a secret, an urgent favour, a request to cover
   // for them, and personal questions turned back on the listener.
   if (KEEP_IT_PRIVATE.test(latest)) return hint('They asked you to keep it private. Reassure them simply.', 'Of course. This stays between us.');
   if (STUCK_RIGHT_NOW.test(latest)) return hint('Take it seriously, and be honest about what you can do.', 'I’m glad you messaged. Are you somewhere safe right now? Let’s work out the quickest way to get you home.');
+  if (support) return referHint(latest, support);
   // Listening skills from two peer-support guides (Betsy Lehman Center quick reference, CBM Global):
   // follow up, ask what would help instead of deciding for them, empower, affirm, normalise, and
   // honest hope without promises. The coaching names the skill so learners pick it up.
@@ -193,6 +216,7 @@ const TEASED_FOR_WHO_THEY_ARE = /\b(?:teas\w*|mak\w* fun of|laugh\w* at) (?:me )
 const PRESSURED =/\b(?:pressur\w*|peer pressure|everyone(?:['’]s| is) doing|they keep (?:saying|asking|pushing|telling)|wants? me to (?:skip|try|copy|post|join|drink|vape|smoke|cheat)|copy (?:my|your) (?:answers|homework|work)|teas(?:e|es|ed|ing)\b|left out|fit in)/i;
 const FEELS_LIKE_A_BURDEN = /\b(?:burden|dump(?:ing)?\b.*\bon you|bother(?:ing)? you|troubl(?:e|ing) you|waste your time|your own stuff)\b/i;
 const PLAYS_IT_DOWN = /\b(?:(?:it|this)['’]?s (?:probably |so |kind of )?(?:stupid|silly|dumb|nothing)|not a big deal|(?:bigger|worse|real) problems|have it worse|overreacting|being dramatic)\b/i;
+const WORRIED = /\b(?:worr\w*|scared|afraid|nervous|embarrass\w*|judge\w*|what if)\b/i;
 const SEEKING_HELP = /\b(?:counsell?or|counsell?ing|therap(?:ist|y)|psychologist|get (?:some )?help|see someone)\b/i;
 const ASKS_FOR_ADVICE = /\b(?:advice|any (?:ideas|tips)|what (?:should|can|do) i do|what would you do|how (?:do|can|should) i (?:fix|handle|deal|start|catch up))\b/i;
 const EXAM = /\b(?:exams?|tests?|quiz(?:zes)?|papers?|finals|midterms?)\b/i;
