@@ -15,6 +15,18 @@ export interface Me {
   roundsDone: number; // practice rounds completed, shown on Home
   streakDays: number; // days in a row (to today or yesterday, Singapore time) with a completed round
   joinedAt: string; // ISO 8601 time this anonymous identity was created
+  sessions: SessionAllowance; // practice sessions left in the rolling window (slide 15 limits)
+}
+
+/** How many practice sessions this learner has used in the rolling window, and what is still open. */
+export interface SessionAllowance {
+  used: number;
+  limit: number;
+  friendUsed: number;
+  friendLimit: number;
+  windowHours: number;
+  /** Why a new session of each mode can't start now (shown on Pairing), or null when it can. */
+  blocked: { random: string | null; friend: string | null };
 }
 
 /** Returned once, when a device first opens the app. The client keeps the token. */

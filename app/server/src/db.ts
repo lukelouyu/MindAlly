@@ -117,7 +117,82 @@ const MIGRATIONS: string[] = [
      url    TEXT NOT NULL,
      source TEXT NOT NULL
    )`,
+  // 6: every practice session that started (both learners tapped Ready), one row per learner.
+  //    It enforces the session limits from the pitch (slide 15): it is written in the same
+  //    transaction as the base points, so points and limits can never disagree.
+  `CREATE TABLE IF NOT EXISTS session_starts (
+     session_id TEXT NOT NULL,
+     user_id    TEXT NOT NULL REFERENCES users(id),
+     mode       TEXT NOT NULL CHECK (mode IN ('random', 'friend')),
+     started_at TEXT NOT NULL,
+     PRIMARY KEY (session_id, user_id)
+   );
+   CREATE INDEX IF NOT EXISTS session_starts_by_user ON session_starts (user_id, started_at)`,
 ];
+
+/** Practice limits from the pitch (slide 15): per rolling five-hour window, at most 5 sessions, 2 of them in Friend Mode. */
+export const SESSION_LIMITS = { windowMs: 5 * 60 * 60_000, sessions: 5, friend: 2 };
+export type SessionLimits = typeof SESSION_LIMITS;
+
+export interface SessionUsage {
+  used: number; // sessions started in the current window
+  friend: number; // of those, Friend Mode sessions
+  oldestAt: string | null; // when the oldest counted session started (the window frees a slot 5 hours later)
+}
+
+export function sessionUsage(db: Db, userId: string, limits: SessionLimits = SESSION_LIMITS, now = Date.now()): SessionUsage {
+  const since = new Date(now - limits.windowMs).toISOString(); // same format as started_at, so text order is time order
+  const row = db
+    .prepare(
+      `SELECT COUNT(*) AS used, COALESCE(SUM(mode = 'friend'), 0) AS friend, MIN(started_at) AS oldestAt
+         FROM session_starts WHERE user_id = ? AND started_at > ?`,
+    )
+    .get(userId, since) as { used: number; friend: number; oldestAt: string | null };
+  return { used: Number(row.used), friend: Number(row.friend), oldestAt: row.oldestAt };
+}
+
+/** Why this learner can't start another session of this mode now, or null when they can. */
+export function sessionLimitProblem(usage: SessionUsage, mode: 'random' | 'friend', limits: SessionLimits = SESSION_LIMITS): string | null {
+  const hours = limits.windowMs / 3_600_000;
+  if (usage.used >= limits.sessions) {
+    return `You’ve done ${limits.sessions} practice sessions in the last ${hours} hours. Take a break; a new session opens up ${hours} hours after your earliest one.`;
+  }
+  if (mode === 'friend' && usage.friend >= limits.friend) {
+    return `Friend Mode is limited to ${limits.friend} sessions every ${hours} hours, to keep points fair. Try Random Mode, or come back later.`;
+  }
+  return null;
+}
+
+/**
+ * Starts a practice session: checks both learners against the limits, records the start and adds
+ * the 60 base points to each, all in one transaction. Returns the id of a learner who is over a
+ * limit (and changes nothing), or null when the session started.
+ */
+export function startPracticeSession(
+  db: Db,
+  session: { sessionId: string; mode: 'random' | 'friend'; userIds: [string, string] },
+  limits: SessionLimits = SESSION_LIMITS,
+  now = Date.now(),
+): string | null {
+  db.exec('BEGIN IMMEDIATE'); // take the write lock now, so two servers can't both pass the check
+  try {
+    for (const userId of session.userIds) {
+      if (sessionLimitProblem(sessionUsage(db, userId, limits, now), session.mode, limits)) {
+        db.exec('ROLLBACK');
+        return userId;
+      }
+    }
+    const startedAt = new Date(now).toISOString();
+    const insert = db.prepare('INSERT INTO session_starts (session_id, user_id, mode, started_at) VALUES (?, ?, ?, ?)');
+    for (const userId of session.userIds) insert.run(session.sessionId, userId, session.mode, startedAt);
+    awardPracticePoints(db, ...session.userIds);
+    db.exec('COMMIT');
+    return null;
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
+}
 
 function migrate(db: Db): void {
   const { user_version: done } = db.prepare('PRAGMA user_version').get() as { user_version: number };

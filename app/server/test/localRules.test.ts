@@ -26,6 +26,33 @@ describe('local rules', () => {
     }
   });
 
+  // Synthetic crisis lines, grouped by the action each should get (see practiceSafety.ts).
+  // Missing a real risk costs more than an extra pause, so borderline lines pause.
+  it('ends the practice on a direct risk or a self-harm act, even after a denial', () => {
+    for (const text of ['I want to die', 'I just want to die', 'I’m going to kill myself', 'I hurt myself last night', 'I’ve been cutting again', 'I took a bunch of pills', 'I’m not going to kill myself, I just want to die']) {
+      expect(checkPracticeText(text, 'talker'), text).toBe('end');
+    }
+  });
+
+  it('pauses for a check-in on indirect warning signs, a friend at risk, or a denial', () => {
+    for (const text of [
+      'I don’t see the point anymore', 'Everyone would be better off without me', 'I just want to disappear',
+      'I can’t do this anymore', 'I wish I could go to sleep and not wake up', 'I’ve been giving my stuff away',
+      'I won’t be around much longer', 'I’m tired of living', 'I don’t want to be here anymore', 'What’s the point of living',
+      'I want to end it all', 'My friend said she wants to kill herself',
+      // A denial pauses rather than ends: it is still a moment to check in.
+      'I’m not going to kill myself, don’t worry', 'I’m not suicidal, just stressed',
+    ]) {
+      expect(checkPracticeText(text, 'talker'), text).toBe('pause');
+    }
+  });
+
+  it('lets everyday figures of speech through', () => {
+    for (const text of ['The exam is killing me', 'I could kill for a coffee', 'I’m dying of embarrassment', 'I’m dead tired', 'I’ve been cutting class a lot', 'I don’t see the point of this assignment', 'I can’t do this maths question', 'I want to disappear into my bed all weekend']) {
+      expect(checkPracticeText(text, 'talker'), text).toBe('allow');
+    }
+  });
+
   it('treats swearing aimed at the partner as a warning', () => {
     for (const text of ['fuck you', 'Fuck off.', 'screw you', 'go to hell', 'shut the f up']) {
       expect(checkPracticeText(text, 'talker'), text).toBe('warning');

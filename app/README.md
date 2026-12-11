@@ -82,6 +82,8 @@ Other options: `--role listener` (the partner listens first), `--minutes 7` (mat
 
 The demo uses its own database, `server/data/demo.sqlite`, holding 100 fictional users with fixed aliases and a mix of starting rounds and points (20 are brand new). It never touches the normal database `server/data/mindally.sqlite`. The demo runs with AI off, so it needs no API key, and with short rounds through `ROUND_SECONDS`. Run these from this folder (`MindAlly/app`) in PowerShell.
 
+Session limits apply to demo users too: each one can start at most 5 practice sessions in any 5 hours, and at most 2 of them in Friend Mode. If a rehearsal uses the same demo links more often, run `npm run demo:reset` first (or use other links), and run `npm run demo:load` at most twice between resets.
+
 **1. Create the demo users.** This is safe to run again: it adds missing users and never changes anyone's progress.
 
 ```powershell

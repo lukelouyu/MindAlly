@@ -41,7 +41,7 @@ describe('migrations', () => {
     openDb(file).close();
     const db = openDb(file); // would throw "duplicate column" if migration 2 ran twice
     const { user_version } = db.prepare('PRAGMA user_version').get() as { user_version: number };
-    expect(user_version).toBe(5);
+    expect(user_version).toBe(6); // migration 6 added session_starts (session limits);
     db.close();
   });
 });

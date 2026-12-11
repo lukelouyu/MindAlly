@@ -82,3 +82,27 @@ Fix after the second run: a repeat run without a reset used to mark "clean start
 - [x] Private GitHub repository https://github.com/lukelouyu/MindAlly, branch `main`, holding `app/`, `flow/`, `prototype/`, `assets/`, the development plan and `peer_feedback.sql`.
 - [x] Left out by `.gitignore`: `node_modules`, build output, `.env`, local SQLite databases (`server/data/`, `*.sqlite*`) and the 1.6 GB of demo recordings in `prototype/out/`.
 - [x] Checked before pushing: no API keys, tokens or personal emails, and no interview respondents' names. The source PDFs and the interview responses file stay outside the repository (copyright and privacy).
+
+## Review follow-up: Phase 1 safety and reliability (11 Dec 2026)
+
+From the external review of the GitHub code (85/100). Items 5.1 to 5.3 are its "critical" gaps.
+
+- [x] **5.1 Session limits are enforced by the server** (slide 15: at most 5 sessions in any 5 hours, at most 2 in Friend Mode). Migration 6 adds `session_starts`, one row per learner per session. A session counts when both learners tap Ready. `startPracticeSession` (`server/src/db.ts`) records it and awards the 60 base points in one transaction, re-checking both learners' limits. Create, Random Mode and joining by code refuse a learner who is over a limit, with a clear message. Leaving after the start keeps the points. `/api/me` returns the allowance, and the Pairing screen shows "This 5-hour window: x / 5 sessions · Friend Mode y / 2", disabling a mode that is full. Checked live: Friend Mode at 2 / 2 is disabled with the reason; Random Mode stays open.
+- [x] **5.2 Crisis detection**: tested 31 synthetic lines. Before: 11 indirect or self-harm statements were let through ("better off without me", "took a bunch of pills", "my friend wants to kill herself"), "I just want to die" was missed, and the denial "I'm not going to kill myself" ended the practice. Now:
+  - Indirect warning signs and someone else at risk pause the practice; the pause shows mindline 1771 and SOS 1767.
+  - Self-harm acts end it.
+  - A clear denial pauses instead of ending. A denial alone is not proof of safety, so it isn't let through silently.
+  - Figures of speech still pass ("the exam is killing me", "cutting class").
+  - The local rules remain a keyword safety net, not a crisis service. A professionally reviewed safety protocol is still needed (see open items).
+- [x] **5.3 Honest wording and expiry**:
+  - The Report sheet no longer says "a human moderator reviews every report". It now says reports are saved for the MindAlly team and aren't checked in real time.
+  - The safety check now says that no one watches chats live and that MindAlly isn't an emergency service.
+  - The after-practice transcript kept for rating and late reports is now deleted by its own timer at 30 minutes, instead of waiting for another practice to end.
+- [x] Tests: 116/116 passing (13 files), including `test/limits.test.ts` (8 tests) and the crisis groups in `test/localRules.test.ts`. Type-check and build are clean, and the hint eval is still 34/34.
+- [x] `demo:load` rerun after the change: all 14 checks pass, 50/50 rooms, 0 errors. The demo database was reset afterwards. The README notes that demo users are bound by the limits too.
+
+Still open from the review (not code-only, or larger features):
+- [ ] A professionally reviewed safety protocol and human escalation pathway (needs a qualified reviewer).
+- [ ] A moderator console with access control and a retention policy for stored reports. Reports, with up to 20 messages, are kept with no expiry today.
+- [ ] Phase 2: a real-world action screen, the 7-day follow-up, and pre/post competency checks.
+- [ ] Phase 3: a scenario library, low-pressure and solo practice modes, and usability testing.

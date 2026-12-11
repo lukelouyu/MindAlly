@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { config } from './config.ts';
 import { ensureContent } from './content.ts';
-import { openDb, type Db } from './db.ts';
+import { openDb, type Db, type SessionLimits } from './db.ts';
 import { attachPractice } from './practice.ts';
 import { createPracticeAI, type PracticeAI } from './practiceAI.ts';
 import { apiRouter } from './routes.ts';
@@ -30,7 +30,10 @@ export function createApp(db: Db, options: { demo?: boolean } = {}): express.Exp
   return app;
 }
 
-export function createMindAllyServer(db: Db, options: { ai?: PracticeAI; roundMs?: number; idleMs?: number; demo?: boolean } = {}) {
+export function createMindAllyServer(
+  db: Db,
+  options: { ai?: PracticeAI; roundMs?: number; idleMs?: number; limits?: SessionLimits; demo?: boolean } = {},
+) {
   const server = createServer(createApp(db, { demo: options.demo }));
   const io = attachPractice(server, db, options);
   return { server, io };

@@ -9,7 +9,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { io } from 'socket.io-client';
-import type { PracticeState } from '../../../server/src/protocol.ts';
+import type { PracticeState, SessionAllowance } from '../../../server/src/protocol.ts';
 import type { MeState } from '../App.tsx';
 import { readToken } from '../api.ts';
 import { BottomLinks, Toast, TopBar, type ToastMessage } from '../components.tsx';
@@ -22,7 +22,8 @@ import { getReply, TimerChip, useSecondsLeft, type PracticeSocket } from './prac
 
 export function Practice({ meState, onRoundSaved }: { meState: MeState; onRoundSaved: () => Promise<void> }) {
   const token = meState.status === 'ready' ? readToken() : null;
-  if (token) return <PracticeRoom key={token} token={token} onRoundSaved={onRoundSaved} />;
+  const sessions = meState.status === 'ready' ? meState.me.sessions : undefined;
+  if (token) return <PracticeRoom key={token} token={token} sessions={sessions} onRoundSaved={onRoundSaved} />;
   return (
     <div className="screen">
       <div className="view">
@@ -48,7 +49,7 @@ type Pending = { kind: 'start' } | { kind: 'join'; code: string }; // waiting fo
 type OpenSheet = null | 'report' | 'support' | 'code';
 const IDLE_TIMER: PracticeState['timer'] = { remainingMs: 0, totalMs: 0, running: false };
 
-function PracticeRoom({ token, onRoundSaved }: { token: string; onRoundSaved: () => Promise<void> }) {
+function PracticeRoom({ token, sessions, onRoundSaved }: { token: string; sessions?: SessionAllowance; onRoundSaved: () => Promise<void> }) {
   const socketRef = useRef<PracticeSocket | null>(null);
   const savedRef = useRef(onRoundSaved);
   savedRef.current = onRoundSaved;
@@ -80,7 +81,9 @@ function PracticeRoom({ token, onRoundSaved }: { token: string; onRoundSaved: ()
       // saving the round, so re-fetch /api/me then: Home shows the new rounds count straight away.
       const before = phaseRef.current;
       phaseRef.current = state.phase;
+      // Also when a session starts (preview to chat): its base points and session count change then.
       const roundSaved =
+        (state.phase === 'chat' && before === 'preview') ||
         (state.phase === 'swap' && before === 'chat') ||
         (state.phase === 'ended' && state.endReason === 'completed' && before !== 'ended');
       if (roundSaved) savedRef.current().catch(() => {}); // a failed refresh just leaves the old count
@@ -191,6 +194,7 @@ function PracticeRoom({ token, onRoundSaved }: { token: string; onRoundSaved: ()
         choices={choices}
         onChange={setChoices}
         connecting={ai === null}
+        sessions={sessions}
         onStart={() => setPending({ kind: 'start' })}
         onEnterCode={() => setSheet('code')}
       />

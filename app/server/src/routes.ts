@@ -12,7 +12,10 @@
  *   GET  /api/health     for uptime checks; also says whether this server runs the demo database
  */
 import express, { type NextFunction, type Request, type Response } from 'express';
-import { joinedAt, practiceDays, readHome, readStrategies, readSupportDirectory, type Db, type UserRow } from './db.ts';
+import {
+  joinedAt, practiceDays, readHome, readStrategies, readSupportDirectory, SESSION_LIMITS, sessionLimitProblem, sessionUsage,
+  type Db, type UserRow,
+} from './db.ts';
 import { createIdentity, findUserByToken } from './identity.ts';
 import { singaporeToday, streakFrom } from './streak.ts';
 import type { ApiError, IdentityResponse, Me } from './protocol.ts';
@@ -28,6 +31,19 @@ function toMe(db: Db, user: UserRow): Me {
     roundsDone: user.roundsDone,
     streakDays: streakFrom(practiceDays(db, user.id), singaporeToday()),
     joinedAt: joinedAt(db, user.id) ?? new Date().toISOString(),
+    sessions: sessionAllowance(db, user.id),
+  };
+}
+
+function sessionAllowance(db: Db, userId: string): Me['sessions'] {
+  const usage = sessionUsage(db, userId);
+  return {
+    used: usage.used,
+    limit: SESSION_LIMITS.sessions,
+    friendUsed: usage.friend,
+    friendLimit: SESSION_LIMITS.friend,
+    windowHours: SESSION_LIMITS.windowMs / 3_600_000,
+    blocked: { random: sessionLimitProblem(usage, 'random'), friend: sessionLimitProblem(usage, 'friend') },
   };
 }
 

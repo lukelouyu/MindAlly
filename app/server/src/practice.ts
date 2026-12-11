@@ -2,7 +2,10 @@ import { randomInt, randomUUID } from 'node:crypto';
 import { MAX_MINUTES, MIN_MINUTES } from './protocol.ts';
 import type { Server } from 'node:http';
 import { Server as SocketServer, type Socket } from 'socket.io';
-import { addRatingBonus, awardPracticePoints, insertReport, recordCompletedRound, type Db, type UserRow } from './db.ts';
+import {
+  addRatingBonus, insertReport, recordCompletedRound, SESSION_LIMITS, sessionLimitProblem, sessionUsage, startPracticeSession,
+  type Db, type SessionLimits, type UserRow,
+} from './db.ts';
 import { findUserByToken } from './identity.ts';
 import type { PracticeAI } from './practiceAI.ts';
 import { reviewedHint, reviewPracticeText, SCENARIO } from './practiceSafety.ts';
@@ -64,7 +67,11 @@ function roleOf(room: Room, seat: Seat): PracticeRole {
   return listensFirst === (room.round === 1) ? 'listener' : 'talker';
 }
 
-export function attachPractice(server: Server, db: Db, options: { ai?: PracticeAI; roundMs?: number; idleMs?: number } = {}) {
+export function attachPractice(
+  server: Server,
+  db: Db,
+  options: { ai?: PracticeAI; roundMs?: number; idleMs?: number; limits?: SessionLimits } = {},
+) {
   // How long a room may sit waiting for the next step (a partner, Ready, a paused round) before it
   // closes as "expired". Tests shorten it; the app always uses 15 minutes.
   const idleMs = options.idleMs ?? 15 * 60_000;
@@ -76,6 +83,7 @@ export function attachPractice(server: Server, db: Db, options: { ai?: PracticeA
   // debrief rating and for a Report sent from the end screens. Kept in memory only.
   const recent = new Map<string, { partnerId: string | null; transcript: PracticeMessage[]; canRate: boolean; until: number }>();
   const { ai } = options;
+  const limits = options.limits ?? SESSION_LIMITS; // tests may lower them; the app uses the pitch's limits
 
   function broadcast(room: Room, reason: PracticeEnd | null = null, sender?: Seat) {
     for (const seat of room.seats) {
@@ -110,18 +118,23 @@ export function attachPractice(server: Server, db: Db, options: { ai?: PracticeA
 
   function finish(room: Room, reason: PracticeEnd, sender?: Seat) {
     const transcript = room.messages.slice(-20);
-    for (const [id, entry] of recent) if (entry.until < Date.now()) recent.delete(id); // forget old practices
     setPhase(room, 'ended');
     room.messages = [];
     searching.delete(room);
     for (const seat of room.seats) {
       const partner = room.seats.find((other) => other !== seat);
-      recent.set(seat.user.id, {
+      const entry = {
         partnerId: partner?.user.id ?? null,
         transcript,
         canRate: reason === 'completed' && Boolean(partner),
         until: Date.now() + AFTER_PRACTICE_MS,
-      });
+      };
+      recent.set(seat.user.id, entry);
+      // Delete the transcript as soon as it expires, even if no other practice ever ends.
+      // unref: this timer alone never keeps the server (or a test) running.
+      setTimeout(() => {
+        if (recent.get(seat.user.id) === entry) recent.delete(seat.user.id);
+      }, AFTER_PRACTICE_MS).unref();
     }
     room.remainingMs = 0;
     rooms.delete(room.code);
@@ -185,6 +198,11 @@ export function attachPractice(server: Server, db: Db, options: { ai?: PracticeA
     let lastJoinAt = 0;
     socket.emit('practice:settings', { ai: Boolean(ai) });
 
+    /** Why this learner can't start a session of this mode now (the session limits), or null. */
+    function limitProblem(mode: PracticeMode): string | null {
+      return sessionLimitProblem(sessionUsage(db, user.id, limits), mode, limits);
+    }
+
     function currentRoom() {
       const room = occupied.get(user.id);
       return room?.seats.includes(seat) ? room : undefined;
@@ -223,7 +241,7 @@ export function attachPractice(server: Server, db: Db, options: { ai?: PracticeA
     socket.on('practice:create', (setup, reply) => {
       if (typeof reply !== 'function') return;
       if (occupied.has(user.id)) return reply(failure('This identity already has a practice room.'));
-      const problem = setupProblem(setup);
+      const problem = setupProblem(setup) ?? limitProblem('friend');
       if (problem) return reply(failure(problem));
       openRoom(setup, 'friend');
       reply(ok);
@@ -232,7 +250,7 @@ export function attachPractice(server: Server, db: Db, options: { ai?: PracticeA
     socket.on('practice:find', (setup, reply) => {
       if (typeof reply !== 'function') return;
       if (occupied.has(user.id)) return reply(failure('This identity already has a practice room.'));
-      const problem = setupProblem(setup);
+      const problem = setupProblem(setup) ?? limitProblem('random');
       if (problem) return reply(failure(problem));
       // Same round length only. Prefer someone who wants the other role, so both get their pick.
       const candidates = [...searching].filter((room) => room.minutes === setup.minutes && room.seats[0].user.id !== user.id);
@@ -264,6 +282,8 @@ export function attachPractice(server: Server, db: Db, options: { ai?: PracticeA
       lastJoinAt = now;
       const room = rooms.get(code);
       if (room?.phase !== 'waiting') return reply(failure('This room is unavailable. Check the code with your partner.'));
+      const overLimit = limitProblem('friend');
+      if (overLimit) return reply(failure(overLimit));
       seatPartner(room);
       reply(ok);
     });
@@ -274,7 +294,17 @@ export function attachPractice(server: Server, db: Db, options: { ai?: PracticeA
       if (!room || !['preview', 'swap', 'paused'].includes(room.phase)) return reply(failure('This round is already underway or has ended.'));
       seat.ready = true;
       if (room.seats.every((participant) => participant.ready)) {
-        if (room.phase === 'preview') awardPracticePoints(db, room.seats[0].user.id, room.seats[1].user.id);
+        if (room.phase === 'preview') {
+          // The session starts now: record it and award base points, checking the limits again in
+          // the same transaction. Each learner was checked on entry and can be in only one room,
+          // so this refusal is a backstop (for example, a second server sharing the database).
+          const over = startPracticeSession(db, { sessionId: room.sessionId, mode: room.mode, userIds: [room.seats[0].user.id, room.seats[1].user.id] }, limits);
+          if (over) {
+            console.warn('Practice not started: a learner is over the session limit.');
+            finish(room, 'error');
+            return reply(failure('This practice couldn’t start because of the session limit. Try again later.'));
+          }
+        }
         startTimer(room);
       } else {
         broadcast(room);

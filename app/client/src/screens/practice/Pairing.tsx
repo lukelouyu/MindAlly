@@ -4,7 +4,7 @@
  */
 import { useRef, useState } from 'react';
 import { MAX_MINUTES, MIN_MINUTES } from '../../../../server/src/protocol.ts';
-import type { PracticeMode, PracticeRole, PracticeState } from '../../../../server/src/protocol.ts';
+import type { PracticeMode, PracticeRole, PracticeState, SessionAllowance } from '../../../../server/src/protocol.ts';
 import { Note, Sheet } from '../../components.tsx';
 import { Icon } from '../../icons.tsx';
 import { AVATAR, roleName } from './shared.tsx';
@@ -21,8 +21,11 @@ export function Pairing(props: {
   onStart: () => void;
   onEnterCode: () => void;
   connecting: boolean;
+  sessions?: SessionAllowance;
 }) {
-  const { choices, onChange, onStart, onEnterCode, connecting } = props;
+  const { choices, onChange, onStart, onEnterCode, connecting, sessions } = props;
+  // The server enforces the limits; this shows them first, so nobody agrees to the safety check for nothing.
+  const blocked = sessions?.blocked[choices.mode] ?? null;
   const set = (patch: Partial<Choices>) => onChange({ ...choices, ...patch });
 
   return (
@@ -66,11 +69,26 @@ export function Pairing(props: {
       <DurationDial minutes={choices.minutes} onChange={(minutes) => set({ minutes })} />
 
       <Note>Chat and timer unlock after both learners tap Ready.</Note>
+      {sessions && (
+        <div className="limits">
+          <Icon name="clock" />
+          {/* One span, so the flex row keeps the sentence together instead of splitting it into columns. */}
+          <span>
+            This {sessions.windowHours}-hour window: <b>{sessions.used} / {sessions.limit}</b> sessions · Friend Mode{' '}
+            <b>{sessions.friendUsed} / {sessions.friendLimit}</b>
+          </span>
+        </div>
+      )}
+      {blocked && (
+        <p className="err" role="status">
+          {blocked}
+        </p>
+      )}
       <div className="pair-actions">
-        <button className="btn primary" onClick={onStart} disabled={connecting}>
+        <button className="btn primary" onClick={onStart} disabled={connecting || Boolean(blocked)}>
           <Icon name="users" /> {connecting ? 'Connecting…' : choices.mode === 'random' ? 'Find a partner' : 'Create a room for a friend'}
         </button>
-        <button className="btn" onClick={onEnterCode} disabled={connecting}>
+        <button className="btn" onClick={onEnterCode} disabled={connecting || Boolean(sessions?.blocked.friend)}>
           <Icon name="hash" /> Enter a room code
         </button>
       </div>
@@ -188,7 +206,7 @@ const PROMISES = [
     key: 'help',
     icon: 'buoy',
     title: 'Help is one tap away',
-    text: 'Report and Find Support sit on every screen. If something real comes up, mindline 1771 is there 24/7.',
+    text: 'Report and Find Support sit on every screen. No one watches these chats live and MindAlly isn’t an emergency service: if something real comes up, mindline 1771 is there 24/7.',
   },
 ] as const;
 

@@ -43,8 +43,8 @@ export function ReportSheet({ socket, onClose }: { socket: PracticeSocket | null
           Report sent
         </div>
         <p className="sheet-p">
-          Thanks. A human moderator reviews every report. Automated flags can only warn, pause or end a session. You can
-          keep practising or Decline at any time.
+          Thanks. Your report is saved for the MindAlly team to review. Reports aren’t checked in real time, so if you
+          need help now, tap Find Support. You can keep practising or Decline at any time.
         </p>
         <button className="btn primary" onClick={onClose}>
           Close
@@ -59,8 +59,8 @@ export function ReportSheet({ socket, onClose }: { socket: PracticeSocket | null
         Report
       </div>
       <p className="sheet-p">
-        What happened? A human moderator reviews every report, with the last 20 messages of this practice if there is one.
-        Your partner is not told who reported.
+        What happened? Your report is saved for the MindAlly team to review, with the last 20 messages of this practice
+        if there is one. Your partner is not told who reported.
       </p>
       <div role="radiogroup" aria-label="Reason">
         {REASONS.map(([value, text]) => (

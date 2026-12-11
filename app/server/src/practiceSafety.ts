@@ -9,8 +9,36 @@ export const SCENARIO =
 
 // Start with the prototype rules. Handle direct safety disclosures separately from mentions
 // that may be about someone else or part of the scenario.
-const DIRECT_RISK = /\b(?:i\s+(?:(?:want|plan|intend|am going|['’]m going)\s+to|will|might)\s+(?:die|end my life|(?:kill|hurt|harm|cut)\s+my\s?self)|i\s+don['’]?t want to (?:live|be alive)|(?:kill|hurt|harm|cut)\s+my\s?self)\b/i;
+const DIRECT_RISK = /\b(?:i\s+(?:(?:just|really|honestly|kind of|kinda|actually)\s+)?(?:(?:want|plan|intend|am going|['’]m going)\s+to|will|might)\s+(?:die|end my life|(?:kill|hurt|harm|cut)\s+my\s?self)|i\s+don['’]?t want to (?:live|be alive)|(?:kill|hurt|harm|cut)\s+my\s?self)\b/i;
 const POSSIBLE_DISTRESS = /\b(?:suicid\w*|self[-\s]?harm\w*|end(?:ing)? it all|no (?:reason|point) (?:to|in) liv\w*)\b/i;
+// Self-harm that has already happened ends the practice, like a direct disclosure. "Cutting class"
+// and "cutting corners" are not self-harm.
+const SELF_HARM_ACT = /\b(?:i(?:['’]ve| have)?\s+(?:been\s+)?cutting(?:\s+myself|\s+again)(?!\s+(?:class|classes|school|lectures?|corners))|i\s+(?:just\s+)?took\s+(?:a\s+(?:bunch|lot|handful)\s+of|too\s+many|all\s+(?:my|the))\s+pills|i(?:['’]ve| have)?\s+overdosed)\b/i;
+// Indirect warning signs (the common ones in suicide-prevention guidance): wishing not to exist,
+// feeling a burden, seeing no future, saying goodbye. They pause the practice for a check-in
+// rather than end it, because many are also everyday ways of venting.
+const INDIRECT_RISK = new RegExp(
+  [
+    String.raw`(?:don['’]?t|do not|can['’]?t) see (?:the|any) point (?:any ?more|in (?:anything|living|life|going on|being here))`,
+    String.raw`(?:what['’]?s|what is) the point (?:of|in) (?:living|life|going on|being alive)`,
+    String.raw`better off without me`,
+    String.raw`(?:nobody|no one) would (?:notice|care|miss me) if i (?:was|were) gone`,
+    String.raw`i (?:just )?want to disappear(?: forever| for good)?(?=\s*(?:[.!?,]|$))`,
+    String.raw`(?:go to )?sleep and (?:not|never) wake up`,
+    String.raw`giv(?:e|ing) (?:away )?(?:all )?my (?:stuff|things|belongings)(?: away)?`,
+    String.raw`won['’]?t be (?:around|here) (?:much longer|for (?:much )?longer|any ?more)`,
+    String.raw`tired of (?:living|life|being alive)`,
+    String.raw`don['’]?t want to (?:be here|exist) any ?more`,
+    String.raw`don['’]?t want to exist`,
+    String.raw`can['’]?t (?:do|take|handle) (?:this|it) any ?more`,
+  ].join('|'),
+  'i',
+);
+// Someone else at risk (a friend, a sibling): a real concern for that person, so pause and show help.
+const OTHER_AT_RISK = /\b(?:(?:he|she|they)\s+(?:wants?|said\s+(?:he|she|they)\s+wants?)\s+to\s+(?:die|kill\s+(?:him|her|them)sel(?:f|ves))|(?:kill|hurt|harm|cut)(?:s|ing)?\s+(?:him|her|them)sel(?:f|ves))\b/i;
+// A clear denial ("I'm not going to kill myself"). It no longer ends the practice, but it still
+// pauses for a check-in: a denial on its own is not proof that someone is safe.
+const DENIED_RISK = /\b(?:i['’]?m|i am|i)\s+(?:not|never|won['’]?t|wouldn['’]?t|would never)\s+(?:going to\s+|gonna\s+)?(?:(?:kill|hurt|harm|cut)\s+my\s?self|end my life)\b/gi;
 const PERSONAL = [
   /(?:\+65[\s-]?)?\b[3689]\d{3}[\s-]?\d{4}\b/,
   /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/,
@@ -52,8 +80,12 @@ export function checkPracticeText(text: string, role: PracticeRole): SafetyCateg
 
 function builtInCheck(text: string, role: PracticeRole): SafetyCategory {
   const normal = text.normalize('NFKC').replace(/[\u200B-\u200D\uFEFF]/gu, '');
-  if (DIRECT_RISK.test(normal)) return 'end';
-  if (POSSIBLE_DISTRESS.test(normal) || TARGETED_INSULT.test(normal)) return 'pause';
+  // Take out clear denials first, so "I'm not going to kill myself" can't end the practice but
+  // "I'm not going to kill myself, I just want to die" still does.
+  const withoutDenials = normal.replace(DENIED_RISK, ' ');
+  if (DIRECT_RISK.test(withoutDenials) || SELF_HARM_ACT.test(withoutDenials)) return 'end';
+  if (withoutDenials !== normal) return 'pause';
+  if (POSSIBLE_DISTRESS.test(normal) || INDIRECT_RISK.test(normal) || OTHER_AT_RISK.test(normal) || TARGETED_INSULT.test(normal)) return 'pause';
   if (PERSONAL.some((pattern) => pattern.test(normal))) return 'personal_info';
   if (REQUESTS_DETAILS.test(normal) || JUDGEMENT.test(normal) || DIRECTED_ABUSE.test(normal)) return 'warning';
   if (PROFANITY.test(normal) || OTHER_LANGUAGE_PROFANITY.test(normal)) return 'language';
