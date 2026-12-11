@@ -1,6 +1,6 @@
 # Demo backend: progress log
 
-Task: a repeatable backend demo with 100 fictional users, durable round records, and a check that one server handles 50 simultaneous two-player Friend Mode rooms. Updated after each step. Nothing is committed (the folder is not a Git repo).
+Task: a repeatable backend demo with 100 fictional users, durable round records, and a check that one server handles 50 simultaneous two-player Friend Mode rooms. Updated after each step. The code is on GitHub at https://github.com/lukelouyu/MindAlly (private, branch `main`); see "Repository" at the end.
 
 ## Done
 
@@ -65,3 +65,20 @@ Fix after the second run: a repeat run without a reset used to mark "clean start
 - Swearing is held by a local rule (`language`); swearing at the partner is a warning.
 - Unsafe peer-support phrases live in `server/safety/unsafe-phrases.md` (145 phrases in 9 groups), loaded by `server/src/unsafePhrases.ts`, reloaded on edit.
 - Tests: 60/60 pass (11 files); type-check clean. Checked live in the two simulators with AI off. No live Claude call tested (no API key on this machine).
+
+## AI Hint and safety fixes (11 Dec 2026)
+
+- [x] Dependencies: `npm ci` clean (0 vulnerabilities); no new packages. The server reads `MINDALLY_AI` and `ANTHROPIC_API_KEY` from `app/.env` without printing the key; a fake key gave the expected HTTP 401 and fallback.
+- [x] AI Hint (`server/src/practiceAI.ts`): Claude answers the partner's latest message (`partnerLatest`), writes one tip and one editable reply, and its tip names the listening skill. Its instructions draw on HAILEY (behavioral-data), mental-wellness-prompts, the team's peer interviews (themes only), a peer-support boundaries deck, the NICRO teen peer-pressure workbook, the Betsy Lehman Center quick reference guide and the CBM Global peer support guide (all paraphrased). The server rejects replies that use brush-offs, false hope, guilt about family, questioning their account, more than one question, or a line the learner already sent.
+- [x] Reviewed fallback hints (`server/src/practiceSafety.ts`) are picked by cues in the partner's latest message (space, advice, exam result or finished paper, burden, secrecy, peer pressure, first-time disclosure, asking if it's normal, and more). If the partner says they were misunderstood, the hint apologises first, and it never repeats a line the learner already sent.
+- [x] Hint eval: 34 fictional cases in `server/scripts/hintCases.ts`, run by `npm test` and `npm run hint:eval`. All pass with the reviewed hints; the old generic hint failed 26 of 31.
+- [x] Client (`Session.tsx`): the hint card clears when the partner sends a new message, and a late hint for an older message is dropped. Checked live in two tabs.
+- [x] Safety filter: strong swearing in Hindi/Urdu, Malay, Hokkien and Tamil (for example "madarchod") is now held like English swearing. Checked live: held for the sender, never shown to the partner.
+- [x] Final run: `npm test` 105/105 passing (12 files), type-check clean, build clean.
+- [ ] Live Claude hints not yet tested: there is no `app/.env` with an API key on this machine. With one, run `npm run hint:eval`.
+
+## Repository (11 Dec 2026)
+
+- [x] Private GitHub repository https://github.com/lukelouyu/MindAlly, branch `main`, holding `app/`, `flow/`, `prototype/`, `assets/`, the development plan and `peer_feedback.sql`.
+- [x] Left out by `.gitignore`: `node_modules`, build output, `.env`, local SQLite databases (`server/data/`, `*.sqlite*`) and the 1.6 GB of demo recordings in `prototype/out/`.
+- [x] Checked before pushing: no API keys, tokens or personal emails, and no interview respondents' names. The source PDFs and the interview responses file stay outside the repository (copyright and privacy).
