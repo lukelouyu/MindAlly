@@ -36,10 +36,10 @@ export function createMindAllyServer(
   options: {
     ai?: PracticeAI; roundMs?: number; idleMs?: number; limits?: SessionLimits; demo?: boolean;
     pilot?: ReadonlySet<string>;
-    moderators?: ApiOptions['moderators']; admins?: ApiOptions['admins'];
+    moderators?: ApiOptions['moderators']; admins?: ApiOptions['admins']; duoUsernames?: ApiOptions['duoUsernames'];
   } = {},
 ) {
-  const server = createServer(createApp(db, { demo: options.demo, pilot: options.pilot, limits: options.limits, moderators: options.moderators, admins: options.admins }));
+  const server = createServer(createApp(db, { demo: options.demo, pilot: options.pilot, limits: options.limits, moderators: options.moderators, admins: options.admins, duoUsernames: options.duoUsernames }));
   const io = attachPractice(server, db, options);
   return { server, io };
 }
@@ -50,12 +50,16 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const ai = config.practiceAI ? createPracticeAI(config.practiceAI) : undefined;
   const limits = config.sessionLimitsOff ? NO_SESSION_LIMITS : SESSION_LIMITS;
   const pilot = config.demo ? undefined : new Set((process.env.MINDALLY_PILOT_USER_IDS ?? '').split(',').map((id) => id.trim()).filter(Boolean));
-  const { server } = createMindAllyServer(db, { ai, pilot, roundMs: config.practiceRoundMs, demo: config.demo, limits, moderators: config.moderators, admins: config.admins });
+  // Development only: the duo.html phones sign in as these accounts automatically (see routes.ts).
+  const duoUsernames = config.isDev ? (process.env.MINDALLY_DUO_USERNAMES ?? '').split(',').map((name) => name.trim()).filter(Boolean) : [];
+  if (!config.isDev && process.env.MINDALLY_DUO_USERNAMES) console.warn('MINDALLY_DUO_USERNAMES is ignored: it only works with --dev.');
+  const { server } = createMindAllyServer(db, { ai, pilot, roundMs: config.practiceRoundMs, demo: config.demo, limits, moderators: config.moderators, admins: config.admins, duoUsernames });
   startReportRetention(db); // deletes expired report transcripts now, then every hour (README: Reports and moderation)
   server.listen(config.port, () => {
     console.log(`MindAlly server on http://localhost:${config.port}  (database: ${config.dbPath})`);
     console.log(ai ? 'Practice AI: Claude enabled' : 'Practice AI: local rules and reviewed hints');
     if (config.demo) console.log('Demo mode: demo sign-in links are accepted.');
+    if (duoUsernames.length) console.warn(`DUO AUTO SIGN-IN IS ON for ${duoUsernames.join(', ')}: development only.`);
     // Said loudly, so nobody mistakes a testing server for one that enforces the reward limits.
     if (config.sessionLimitsOff) console.warn('SESSION LIMITS ARE OFF (SESSION_LIMITS=off): for development and testing only.');
     if (config.sessionLimitsOffIgnored) console.warn('SESSION_LIMITS=off is ignored: it only works with `npm run dev` or the demo.');

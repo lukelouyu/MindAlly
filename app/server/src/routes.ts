@@ -71,6 +71,8 @@ export interface ApiOptions {
   retention?: ReportRetention; // shown in the console as "transcript deleted on ..."
   signInThrottle?: SignInThrottle; // wrong-password lockout; tests pass their own
   admins?: readonly Moderator[]; // from ADMIN_KEYS; none: the account tracker API answers 404
+  /** Development only: usernames that duo.html signs in automatically (MINDALLY_DUO_USERNAMES). */
+  duoUsernames?: readonly string[];
 }
 
 /**
@@ -456,6 +458,35 @@ export function apiRouter(db: Db, options: ApiOptions = {}): express.Router {
   });
 
   router.use('/account', account);
+
+  /*
+   * Development only: automatic sign-in for the two-phone simulator (client/duo.html), so the
+   * presentation learners appear in any browser without typing passwords. It exists only when
+   * the server runs with --dev AND MINDALLY_DUO_USERNAMES is set in app/.env; otherwise this
+   * route answers 404 like any unknown path. Never set that variable on a shared server.
+   *   GET  /api/dev/duo        which usernames the phones should be (no tokens)
+   *   POST /api/dev/duo/:slot  a new device token for phone 0 or 1
+   */
+  if (options.duoUsernames?.length) {
+    const duo = options.duoUsernames;
+    router.get('/dev/duo', (_req, res) => {
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({ usernames: duo });
+    });
+    router.post('/dev/duo/:slot', (req, res) => {
+      res.setHeader('Cache-Control', 'no-store');
+      const found = findAccountByUsername(db, duo[Number(req.params.slot)] ?? '');
+      const user = found && !found.lockedAt ? findUserById(db, found.userId) : undefined;
+      if (!user) {
+        sendError(res, 404, { error: 'not_found', message: 'No presentation learner for that phone.' });
+        return;
+      }
+      recordSignIn(db, user.id, now());
+      const token = newToken();
+      addDeviceToken(db, user.id, hashToken(token), now());
+      res.json({ token, alias: user.alias, username: found!.username });
+    });
+  }
 
   // ---- account tracker for admins (ADMIN_KEYS, X-Admin-Key). See src/accountAdmin.ts.
   router.use('/admin', accountAdminRouter(db, { admins: options.admins, pilot: options.pilot, now }));

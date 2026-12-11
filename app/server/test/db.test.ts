@@ -48,4 +48,17 @@ describe('migrations', () => {
     expect(migrated).toBeGreaterThanOrEqual(8); // 6: session_starts (limits), 7: real_world_steps, 8: report review and retention
     db.close();
   });
+
+  it('repairs a database that ran migrations 11 and 12 before their later tables were added', () => {
+    const file = tempDbPath();
+    const first = openDb(file);
+    // Recreate the broken state: version 12, but without the two tables added to 11 and 12 later.
+    first.exec('DROP TABLE practice_restrictions; DROP TABLE conduct_appeals; PRAGMA user_version = 12');
+    first.close();
+    const db = openDb(file); // migration 13 adds them back
+    const tables = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((r) => (r as { name: string }).name);
+    expect(tables).toEqual(expect.arrayContaining(['practice_restrictions', 'conduct_appeals']));
+    expect(() => db.prepare('SELECT 1 FROM practice_restrictions WHERE user_id = ?').get('u1')).not.toThrow();
+    db.close();
+  });
 });

@@ -35,14 +35,40 @@
     <main>
       <section class="learner" data-slot="a">
         <div class="bar"><b>Learner A</b><button data-act="home">Home</button><button data-act="reload">Reload</button><button data-act="new">New identity</button></div>
-        <div class="phone"><iframe title="Learner A" src="/?slot=a#/"></iframe></div>
+        <div class="phone"><iframe title="Learner A" data-src="/?slot=a#/"></iframe></div>
       </section>
       <section class="learner" data-slot="b">
         <div class="bar"><b>Learner B</b><button data-act="home">Home</button><button data-act="reload">Reload</button><button data-act="new">New identity</button></div>
-        <div class="phone"><iframe title="Learner B" src="/?slot=b#/"></iframe></div>
+        <div class="phone"><iframe title="Learner B" data-src="/?slot=b#/"></iframe></div>
       </section>
     </main>
     <script>
+      /*
+       * Presentation learners (development only). When the server has MINDALLY_DUO_USERNAMES set,
+       * phone A and phone B are signed in as those accounts before they load, in whichever browser
+       * opens this page. A phone already signed in as the right learner keeps its token. Without
+       * the setting, /api/dev/duo answers 404 and the phones behave as before (their own guests).
+       */
+      async function signInPresentationLearners() {
+        const res = await fetch('/api/dev/duo').catch(() => null);
+        if (!res || !res.ok) return;
+        const { usernames } = await res.json();
+        await Promise.all(['a', 'b'].map(async (slot, index) => {
+          if (!usernames[index]) return;
+          const key = `mindally.token.${slot}`;
+          const current = localStorage.getItem(key);
+          if (current) {
+            const me = await fetch('/api/me', { headers: { Authorization: `Bearer ${current}` } }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+            if (me?.account?.username?.toLowerCase() === usernames[index].toLowerCase()) return;
+          }
+          const issued = await fetch(`/api/dev/duo/${index}`, { method: 'POST' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+          if (issued?.token) localStorage.setItem(key, issued.token);
+        }));
+      }
+      signInPresentationLearners().finally(() => {
+        for (const frame of document.querySelectorAll('iframe[data-src]')) frame.src = frame.dataset.src;
+      });
+
       // Buttons above each phone. Both frames are on this page's address, so the page may reach in.
       for (const section of document.querySelectorAll('.learner')) {
         const frame = section.querySelector('iframe');

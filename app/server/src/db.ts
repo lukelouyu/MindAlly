@@ -222,6 +222,18 @@ const MIGRATIONS: string[] = [
      hold_report_id INTEGER PRIMARY KEY REFERENCES reports(id),
      appeal_report_id INTEGER NOT NULL UNIQUE REFERENCES reports(id)
    )`,
+  // 13: repair. practice_restrictions and conduct_appeals were added to migrations 11 and 12 after
+  //     some databases had already run those steps, so those databases never got the tables (and
+  //     the server crashed on the first practice). IF NOT EXISTS makes this a no-op elsewhere.
+  //     Rule from now on: never edit a migration that has shipped; add a new one at the end.
+  `CREATE TABLE IF NOT EXISTS practice_restrictions (
+     user_id TEXT PRIMARY KEY REFERENCES users(id),
+     until_ms INTEGER NOT NULL
+   );
+   CREATE TABLE IF NOT EXISTS conduct_appeals (
+     hold_report_id INTEGER PRIMARY KEY REFERENCES reports(id),
+     appeal_report_id INTEGER NOT NULL UNIQUE REFERENCES reports(id)
+   )`,
 ];
 
 /** Practice limits from the pitch (slide 15): per rolling five-hour window, at most 5 sessions, 2 of them in Friend Mode. */
