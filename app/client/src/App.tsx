@@ -3,7 +3,7 @@
  * current route. Find Support never waits for the identity, so help is reachable even
  * if something goes wrong (test plan Q01: "directory opens before a check").
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Me } from '../../server/src/protocol.ts';
 import { loadMe } from './api.ts';
 import { useRoute } from './router.ts';
@@ -12,12 +12,25 @@ import { Home } from './screens/Home.tsx';
 import { AccountForm } from './screens/AccountForm.tsx';
 import { Practice } from './screens/Practice.tsx';
 import { Settings } from './screens/Settings.tsx';
+import { SoloPractice } from './screens/SoloPractice.tsx';
+import { Learning } from './screens/Learning.tsx';
+import { About } from './screens/About.tsx';
 import { Splash } from './Splash.tsx';
 
 export type MeState = { status: 'loading' } | { status: 'ready'; me: Me } | { status: 'error'; message: string };
 
 export function App() {
   const route = useRoute();
+  const previousRoute = useRef(route);
+  useLayoutEffect(() => {
+    if (previousRoute.current === route) return;
+    previousRoute.current = route;
+    const title = document.querySelector<HTMLElement>('.screen .topbar h2, .screen h1');
+    if (title) {
+      title.tabIndex = -1;
+      title.focus({ preventScroll: true });
+    }
+  }, [route]);
   const [meState, setMeState] = useState<MeState>({ status: 'loading' });
   // Opening animation once per app start. Skipped when the app opens on Find Support, so help
   // is on screen immediately.
@@ -49,6 +62,15 @@ export function App() {
   switch (route) {
     case 'support':
       screen = <FindSupport schoolLevel={schoolLevel} />;
+      break;
+    case 'solo':
+      screen = <SoloPractice />;
+      break;
+    case 'learn':
+      screen = <Learning meState={meState} />;
+      break;
+    case 'about':
+      screen = <About />;
       break;
     case 'settings':
       screen = <Settings meState={meState} onMe={setMe} />;

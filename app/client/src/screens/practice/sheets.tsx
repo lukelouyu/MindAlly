@@ -14,13 +14,31 @@ const REASONS: [ReportReason, string][] = [
   ['other', 'Something else, or a bug'],
 ];
 
-export function ReportSheet({ socket, onClose }: { socket: PracticeSocket | null; onClose: () => void }) {
+export function ReportSheet({ socket, canBlock, onClose }: { socket: PracticeSocket | null; canBlock: boolean; onClose: () => void }) {
   const [reason, setReason] = useState<ReportReason | null>(null);
   const [status, setStatus] = useState<'choosing' | 'sending' | 'sent'>('choosing');
   const [error, setError] = useState('');
+  const [blockState, setBlockState] = useState<'idle' | 'confirm' | 'saving' | 'blocked'>('idle');
+
+  async function block() {
+    if (blockState !== 'confirm' || !socket?.connected) {
+      setError('You’re offline right now. Try again in a moment.');
+      return;
+    }
+    setError('');
+    setBlockState('saving');
+    try {
+      await getReply(socket.timeout(7000).emitWithAck('practice:block-partner'));
+      setBlockState('blocked');
+    } catch (err) {
+      setError((err as Error).message);
+      setBlockState('confirm');
+    }
+  }
+
 
   async function send() {
-    if (!reason || status === 'sending') return;
+    if (!reason || status === 'sending' || blockState === 'saving') return;
     if (!socket?.connected) {
       setError('You’re offline right now. Try again in a moment.');
       return;
@@ -76,11 +94,22 @@ export function ReportSheet({ socket, onClose }: { socket: PracticeSocket | null
           </button>
         ))}
       </div>
+      {canBlock && blockState === 'idle' && (
+        <button className="btn" disabled={status === 'sending'} onClick={() => setBlockState('confirm')}>Block this practice partner</button>
+      )}
+      {blockState === 'confirm' && (
+        <>
+          <p className="sheet-p">Blocking ends this practice and prevents future pairing with this learner.</p>
+          <button className="btn" disabled={status === 'sending'} onClick={() => void block()}>Confirm block</button>
+          <button className="btn" onClick={() => setBlockState('idle')}>Keep partner unblocked</button>
+        </>
+      )}
+      {blockState === 'blocked' && <p role="status">Partner blocked. You can still send a report about this practice.</p>}
       <div className="code-err" role="alert">
         {error}
       </div>
       <div className="row2b">
-        <button className="btn primary" disabled={!reason || status === 'sending'} onClick={send}>
+        <button className="btn primary" disabled={!reason || status === 'sending' || blockState === 'saving'} onClick={send}>
           {status === 'sending' ? 'Sending…' : 'Send report'}
         </button>
         <button className="btn" onClick={onClose}>

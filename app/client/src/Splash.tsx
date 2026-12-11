@@ -96,8 +96,16 @@ export function Splash({ onDone }: { onDone: () => void }) {
       window.clearTimeout(timer);
       fadeOut();
     };
+    const revealFocusedControl = (event: FocusEvent) => {
+      if (event.target instanceof HTMLElement && event.target.closest('.screen')) {
+        root.hidden = true;
+        onDoneRef.current();
+      }
+    };
+    window.addEventListener('focusin', revealFocusedControl);
 
     return () => {
+      window.removeEventListener('focusin', revealFocusedControl);
       // StrictMode mounts twice in development: stop everything from the first run.
       window.clearTimeout(timer);
       running.forEach((a) => {

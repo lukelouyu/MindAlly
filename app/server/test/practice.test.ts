@@ -59,7 +59,7 @@ describe('Friend practice with AI', () => {
     expect(a.current.state?.phase).toBe('preview');
     await b.socket.emitWithAck('practice:ready');
     await vi.waitFor(() => expect(a.current.state?.phase).toBe('chat'));
-    return { a, b };
+    return { a, b, url };
   }
 
   it('runs the real model adapter for private hints and checks a message before delivery', async () => {
@@ -92,7 +92,8 @@ describe('Friend practice with AI', () => {
     const request = vi.fn<typeof fetch>().mockResolvedValueOnce(modelResponse({ category: 'pause' }));
     const { a, b } = await begin(request);
     expect(await a.socket.emitWithAck('practice:send', 'This is starting to feel real for me.')).toMatchObject({ ok: false });
-    await vi.waitFor(() => expect(b.current.state).toMatchObject({ phase: 'paused', messages: [], timer: { running: false } }));
+    await vi.waitFor(() => expect(b.current.state).toMatchObject({ phase: 'paused', privateSupport: false, messages: [], timer: { running: false } }));
+    expect(a.current.state?.privateSupport).toBe(true);
     expect(await b.socket.emitWithAck('practice:send', 'Are you ready?')).toMatchObject({ ok: false });
     await a.socket.emitWithAck('practice:ready');
     expect(a.current.state?.phase).toBe('paused');
@@ -121,6 +122,46 @@ describe('Friend practice with AI', () => {
     expect(hint.ok && hint.value.suggestion).toMatch(/CHAT \(IMH\)/);
     const talkerHint = await b.socket.emitWithAck('practice:hint'); // the talker plays a role: no referral list
     expect(talkerHint.ok && talkerHint.value.support).toBeUndefined();
+  });
+
+  it('blocks future pairing in both directions until the learner removes the block', async () => {
+    const { a, b, url } = await begin(vi.fn<typeof fetch>());
+    const auth = (token: string) => ({ headers: { Authorization: `Bearer ${token}` } });
+    expect(await a.socket.emitWithAck('practice:block-partner')).toMatchObject({ ok: true });
+    const response = await fetch(`${url}/api/practice-blocks`, auth(a.token));
+    const { blocks } = await response.json() as { blocks: { id: string }[] };
+    expect(blocks).toHaveLength(1);
+    expect(await b.socket.emitWithAck('practice:create', SETUP)).toMatchObject({ ok: true });
+    const code = b.current.state!.code;
+    expect(await a.socket.emitWithAck('practice:join', code, true)).toMatchObject({ ok: false });
+    const reversed = await fetch(`${url}/api/practice-blocks/${findUserByToken(db, a.token)!.id}`, { ...auth(b.token), method: 'DELETE' });
+    expect(await reversed.json()).toEqual({ blocks: [] });
+    const removed = await fetch(`${url}/api/practice-blocks/${blocks[0].id}`, { ...auth(a.token), method: 'DELETE' });
+    expect(await removed.json()).toEqual({ blocks: [] });
+    await delay(760);
+    expect(await a.socket.emitWithAck('practice:join', code, true)).toMatchObject({ ok: true });
+  });
+
+  it('records a temporary conduct hold without storing the held message', async () => {
+    const { a, b, url } = await begin(vi.fn<typeof fetch>());
+    expect(await a.socket.emitWithAck('practice:send', 'Go die.')).toMatchObject({ ok: false });
+    await vi.waitFor(() => expect(a.current.state).toMatchObject({ phase: 'ended', endReason: 'conduct' }));
+    await vi.waitFor(() => expect(b.current.state).toMatchObject({ phase: 'ended', endReason: 'partner_safety', messages: [] }));
+    expect(await a.socket.emitWithAck('practice:create', SETUP)).toMatchObject({ ok: false });
+    const reconnect: PracticeSocket = io(url, { auth: { token: a.token }, transports: ['websocket'], reconnection: false });
+    sockets.push(reconnect);
+    await new Promise<void>((resolve, reject) => {
+      reconnect.once('connect', resolve);
+      reconnect.once('connect_error', reject);
+    });
+    expect(await reconnect.timeout(1000).emitWithAck('practice:find', { ...SETUP, mode: 'random' })).toMatchObject({ ok: false });
+    expect(db.prepare('SELECT reason, transcript FROM reports').get()).toMatchObject({ reason: 'automated_abuse', transcript: '[]' });
+    const appeal = (token: string) => fetch(`${url}/api/conduct-appeal`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
+    expect((await appeal(b.token)).status).toBe(409);
+    expect(await (await appeal(a.token)).json()).toEqual({ available: false, status: 'open' });
+    expect((await appeal(a.token)).status).toBe(409);
+    expect(db.prepare('SELECT COUNT(*) AS n FROM conduct_appeals').get()).toEqual({ n: 1 });
+    expect(findUserByToken(db, a.token)?.pointsBase).toBe(60);
   });
 
   it('ends the practice when a model flags apparent serious risk and keeps the sender’s reason private', async () => {

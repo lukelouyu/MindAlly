@@ -257,3 +257,26 @@ The user asked for "app icon and dynamic opening interface, should be green, the
 - `/api/me` answers 401 to a bare `fetch`. That is expected: the app sends the device token.
 
 Still open: the tagline wording (above); a real-device and install check; a `npm run icons` script would make re-rendering the PNGs repeatable (today it is the manual Chrome + Pillow steps above).
+
+## v0.2 foundational learning and pilot safeguards (11 Dec 2026)
+
+- Home links to About MindAlly and Foundational learning. Learning includes five draft lessons, a separate retryable knowledge assessment, a progress summary and three untimed solo exercises. This also addresses the earlier gap around recording foundational competency. Paired before/after measurement remains open.
+- In a regular server, only registered participants on the configured pilot list can start live sessions after passing the assessment. Rehearsals still use the separate demo mode. Migration 11 stores learning progress and temporary live-practice holds against the learner identity.
+- During a distress pause, only the sender is offered private support. Both participants can leave and retain base points. An exact severe-conduct match opens a moderator review record with no message text and applies a one-hour live-practice hold against the sender's identity. The other participant sees a neutral ending.
+- Verification covered the assessment retry and persistent progress, approval recheck at session start, support before eligibility, withheld messages, and a conduct hold surviving socket reconnect. The 50-room load run used a fresh scratch copy of the rehearsal database. All 14 checks passed with zero errors.
+- The README records the pilot setup, migration and remaining stakeholder work. Professional content approval, an operating escalation pathway, participant blocking and appeals, the institutional forum and aggregate outcomes reporting are still open.
+
+## Follow-up implementation (11 Dec 2026)
+
+- [x] **Paired competency checks.** Foundational learning includes optional checks before and after practice. Each has six questions and stores one score. The second check becomes available only after a real, saved round completed by that learner after their first submission. Draft scores appear in the learner's progress and do not change eligibility.
+- [x] **Aggregate reporting.** The admin tracker can request whole-pilot averages for paired scores, missing-pair counts and the distribution of latest due seven-day check-ins. It uses the current approved pilot accounts and suppresses totals below 10 participants and breakdowns with populated groups below five. It sends no individual answers or partner details. These are descriptive results.
+- [x] **Participant blocking and appeals.** A learner can block a practice partner from Report, ending an active session. Random and Friend Mode both honour blocks in both directions. The learner can remove their own blocks in Settings. Settings also supports one review request per latest conduct hold. A moderator sees the original case reference and can record a decision. The existing hold duration is unchanged by filing an appeal.
+- [x] **Live scenario library.** The supervised pilot has three draft scenarios with role prompts and scenario-specific hints. The room creator's saved round count drives rotation. Both learners use the same scenario for both roles. The existing solo exercises and the original rehearsal flow are available.
+- [x] **Database migration 12.** Adds versioned scores, learner-owned practice blocks and appeal-to-case links. Existing records and earned points are preserved.
+- [ ] **Still pending.** Professional approval and an operating escalation/referral process require a qualified reviewer and an institutional partner. The institutional forum remains informational pending a staffed moderation workflow. Supervised usability, real-device installation and live Claude checks have separate dependencies. Historical account-operation items such as temporary-password expiry and self-service account deletion remain open.
+- [x] **Verification.** Type-check and production build passed, with 227 server tests and 3 Playwright tests passing. The load rehearsal completed both rounds in all 50 rooms with 100 fictional learners and 0 errors (14 checks passed).
+
+## QA and CS2111 accessibility (11 Dec 2026)
+
+- Fixed contrast, keyboard focus in and out of dialogs, and focus visibility on launch and after navigation. Updated the practice safety check to explain that reports can retain recent delivered messages.
+- Type checks, the production build, 227 server tests, 19 Chrome Playwright tests, and the 50-room load test passed. The [QA and accessibility audit](qa-accessibility.md) records the evidence and the outstanding assistive-technology checks.

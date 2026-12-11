@@ -10,7 +10,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import {
   SCHOOL_LEVELS, type AccountAuditAction, type AccountAuditEntry, type AdminAccount, type ApiError, type SchoolLevel,
-  type TemporaryPasswordResponse,
+  type PilotImpact, type TemporaryPasswordResponse,
 } from '../../../server/src/protocol.ts';
 
 const LEVELS: Record<SchoolLevel, string> = {
@@ -154,6 +154,7 @@ function Tracker({ adminKey, onSignOut }: { adminKey: string; onSignOut: (reason
       </header>
       <main>
         {error && <p className="error" role="alert">{error}</p>}
+        <ImpactPanel adminKey={adminKey} />
         <div className="layout">
           <section aria-label="Accounts">
             <form className="search" onSubmit={(e) => { e.preventDefault(); void refresh(search); }}>
@@ -194,6 +195,55 @@ function Tracker({ adminKey, onSignOut }: { adminKey: string; onSignOut: (reason
         </div>
       </main>
     </>
+  );
+}
+
+function ImpactPanel({ adminKey }: { adminKey: string }) {
+  const [impact, setImpact] = useState<PilotImpact | null>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  async function load() {
+    setBusy(true);
+    setError('');
+    try {
+      setImpact((await call<{ impact: PilotImpact | null }>(adminKey, '/impact')).impact);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const labels = {
+    did_it: 'Reported taking the action', tried: 'Tried and found it hard', no_chance: 'No opportunity',
+    skipped: 'Chose to skip', unanswered: 'Due without an answer', not_due: 'No due check-in',
+  };
+  return (
+    <section className="panel" aria-label="Pilot impact">
+      <h2>Pilot impact</h2>
+      <button type="button" onClick={() => void load()} disabled={busy}>Load pilot totals</button>
+      {error && <p role="alert">{error}</p>}
+      {impact === null && <p role="status">Totals require at least 10 approved participants.</p>}
+      {impact && (
+        <div aria-live="polite">
+          <p>{impact.participants} approved participants</p>
+          {impact.pairedScores ? (
+            <p>{impact.pairedScores.count} matched responses, {impact.pairedScores.missing} missing.
+              Average score before practice {impact.pairedScores.before}/6, after practice {impact.pairedScores.after}/6.</p>
+          ) : <p>Paired scores are withheld while a response group is too small.</p>}
+          {impact.outcomes ? (
+            <table>
+              <caption>Latest due check-in per participant</caption>
+              <thead><tr><th scope="col">Outcome</th><th scope="col">Participants</th></tr></thead>
+              <tbody>{Object.entries(impact.outcomes).map(([key, count]) => (
+                <tr key={key}><th scope="row">{labels[key as keyof typeof labels]}</th><td>{count}</td></tr>
+              ))}</tbody>
+            </table>
+          ) : <p>Check-in totals are withheld while an outcome group is too small.</p>}
+          <p className="muted">These draft scores and self-reported actions describe the recorded responses. They do not establish the effect of practice.</p>
+        </div>
+      )}
+    </section>
   );
 }
 

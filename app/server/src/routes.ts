@@ -32,9 +32,13 @@
  * Content (support, strategies) is read from the database on each request; see src/content.ts.
  *   GET  /api/health     for uptime checks; also says whether this server runs the demo database
  */
+import { conductAppeal, listPracticeBlocks, removePracticeBlock, requestConductAppeal } from './db.ts';
+import { practiceMeasurement, savePracticeMeasurement } from './measurement.ts';
+import { assessLearning, completeLesson, learningProgress } from './learning.ts';
+import { assessment, lessons, safetyAgreement } from './learningContent.ts';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import {
-  answerCheckIn, chooseStep, joinedAt, pendingStep, practiceDays, readHome, readStrategies, readSupportDirectory,
+  answerCheckIn, chooseStep, joinedAt, pendingStep, practiceDays, readAbout, readHome, readStrategies, readSupportDirectory,
   SESSION_LIMITS, sessionLimitProblem, sessionUsage, type Db, type SessionLimits, type UserRow,
 } from './db.ts';
 import { getReport, listOpenReports, REPORT_RETENTION, reviewReport, type ReportRetention } from './db.ts';
@@ -60,6 +64,7 @@ import { PASSWORD_MAX, type UpdateAccountRequest } from './protocol.ts';
 /** `now`: the server's clock. Tests pass their own to check the 7-day check-in without waiting. */
 export interface ApiOptions {
   demo?: boolean;
+  pilot?: ReadonlySet<string>;
   limits?: SessionLimits; // session limits shown in /api/me; the practice server enforces the same ones
   now?: () => number;
   moderators?: readonly Moderator[]; // from MODERATOR_KEYS; none: the moderator API answers 404
@@ -167,8 +172,79 @@ export function apiRouter(db: Db, options: ApiOptions = {}): express.Router {
     res.json(toMe(db, (req as AuthedRequest).user, limits));
   });
 
+  router.get('/practice-blocks', requireUser(db), (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    res.json({ blocks: listPracticeBlocks(db, (req as AuthedRequest).user.id) });
+  });
+  router.delete('/practice-blocks/:id', requireUser(db), (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    const { user } = req as AuthedRequest;
+    removePracticeBlock(db, user.id, String(req.params.id));
+    res.json({ blocks: listPracticeBlocks(db, user.id) });
+  });
+
+  router.get('/conduct-appeal', requireUser(db), (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    res.json(conductAppeal(db, (req as AuthedRequest).user.id));
+  });
+  router.post('/conduct-appeal', requireUser(db), (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    const { user } = req as AuthedRequest;
+    if (!requestConductAppeal(db, user.id, now())) {
+      sendError(res, 409, { error: 'bad_request', message: 'There is no new hold to appeal.' });
+      return;
+    }
+    res.json(conductAppeal(db, user.id));
+  });
+
+  router.get('/measurement', requireUser(db), (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    res.json(practiceMeasurement(db, (req as AuthedRequest).user.id));
+  });
+  router.post('/measurement', requireUser(db), (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    const { user } = req as AuthedRequest;
+    if (!savePracticeMeasurement(db, user.id, req.body?.phase, req.body?.answers)) {
+      sendError(res, 409, { error: 'bad_request', message: 'This check is unavailable or an answer is missing.' });
+      return;
+    }
+    res.json(practiceMeasurement(db, user.id));
+  });
+
+  router.get('/learning', requireUser(db), (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    const { user } = req as AuthedRequest;
+    res.json({
+      ...learningProgress(db, user.id, options.pilot),
+      lessons: lessons.map(([title, explanation, example, prompt, choices]) => ({ title, explanation, example, prompt, choices })),
+      safetyAgreement,
+      assessment: assessment.map(([prompt, choices]) => ({ prompt, choices })),
+      pilotRequired: options.pilot !== undefined,
+    });
+  });
+  router.post('/learning/lesson', requireUser(db), (req, res) => {
+    const { user } = req as AuthedRequest;
+    if (!completeLesson(db, user.id, req.body?.lesson, req.body?.answer)) {
+      sendError(res, 400, { error: 'bad_request', message: 'Review the lesson and try a different answer.' });
+      return;
+    }
+    res.json(learningProgress(db, user.id, options.pilot));
+  });
+  router.post('/learning/assessment', requireUser(db), (req, res) => {
+    const { user } = req as AuthedRequest;
+    if (assessLearning(db, user.id, req.body?.answers, req.body?.agreed) === null) {
+      sendError(res, 400, { error: 'bad_request', message: 'Complete the lessons, answer every question and agree to the safety rules.' });
+      return;
+    }
+    res.json(learningProgress(db, user.id, options.pilot));
+  });
+
   router.get('/support', (_req, res) => {
     res.json(readSupportDirectory(db));
+  });
+
+  router.get('/about', (_req, res) => {
+    res.json(readAbout(db));
   });
 
   router.get('/home', (_req, res) => {
@@ -382,7 +458,7 @@ export function apiRouter(db: Db, options: ApiOptions = {}): express.Router {
   router.use('/account', account);
 
   // ---- account tracker for admins (ADMIN_KEYS, X-Admin-Key). See src/accountAdmin.ts.
-  router.use('/admin', accountAdminRouter(db, { admins: options.admins, now }));
+  router.use('/admin', accountAdminRouter(db, { admins: options.admins, pilot: options.pilot, now }));
 
   // ---- moderator console. Every route below needs a moderator key.
 

@@ -1,5 +1,5 @@
 /*
- * App content: Home's header lines and coping strategies, and the Find Support directory.
+ * App content: About, Home's header lines and coping strategies, and the Find Support directory.
  *
  * The words live in JSON files in server/seed (easy for a counsellor or the wellness office to
  * edit, no code involved). `npm run content:seed` checks them and writes them into SQLite, and
@@ -9,27 +9,29 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { hasContent, replaceContent, type Db } from './db.ts';
-import type { HomeContent, StrategiesContent, SupportDirectory } from './protocol.ts';
+import { hasContent, readAbout, replaceContent, seedMissingAbout, type Db } from './db.ts';
+import type { AboutContent, HomeContent, StrategiesContent, SupportDirectory } from './protocol.ts';
 
 const SEED_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../seed');
 
+function readSeedFile(dir: string, name: string): unknown {
+  try {
+    return JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8'));
+  } catch (err) {
+    throw new Error(`${name}: ${(err as Error).message}`);
+  }
+}
+
 /** Reads and checks the seed files. Throws a message naming the file and the problem. */
-export function readSeedFiles(dir = SEED_DIR): { home: HomeContent; strategies: StrategiesContent; support: SupportDirectory } {
-  const read = (name: string): unknown => {
-    try {
-      return JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8'));
-    } catch (err) {
-      throw new Error(`${name}: ${(err as Error).message}`);
-    }
-  };
-  const home = read('home.json') as HomeContent;
-  const strategies = read('strategies.json') as StrategiesContent;
-  const support = read('support.json') as SupportDirectory;
+export function readSeedFiles(dir = SEED_DIR) {
+  const about = readAboutSeed(dir);
+  const home = readSeedFile(dir, 'home.json') as HomeContent;
+  const strategies = readSeedFile(dir, 'strategies.json') as StrategiesContent;
+  const support = readSeedFile(dir, 'support.json') as SupportDirectory;
   checkHome(home);
   checkStrategies(strategies);
   checkSupport(support);
-  return { home, strategies, support };
+  return { about, home, strategies, support };
 }
 
 /** Writes the seed files into the database, replacing what was there. Returns what was written. */
@@ -44,9 +46,10 @@ export function seedContent(db: Db, dir = SEED_DIR) {
   };
 }
 
-/** Seeds a database that has no content yet. Existing content is never overwritten here. */
+/** Seeds empty content tables and adds About to older databases without overwriting content. */
 export function ensureContent(db: Db): void {
   if (!hasContent(db)) seedContent(db);
+  else if (!readAbout(db)) seedMissingAbout(db, readAboutSeed(SEED_DIR));
 }
 
 // ---------------------------------------------------------------- checks
@@ -55,6 +58,20 @@ const isText = (value: unknown) => typeof value === 'string' && value.trim().len
 
 function need(ok: boolean, where: string, problem: string): void {
   if (!ok) throw new Error(`${where}: ${problem}`);
+}
+
+function readAboutSeed(dir: string): AboutContent {
+  const file = 'about.json';
+  const data = readSeedFile(dir, file) as AboutContent;
+  for (const key of ['title', 'heading', 'intro', 'stepsHeading', 'learnLabel', 'soloLabel'] as const) {
+    need(isText(data?.[key]), file, `needs ${key}`);
+  }
+  need(Array.isArray(data.steps) && data.steps.length > 0, file, 'steps must be a non-empty list');
+  data.steps.forEach((step, index) => {
+    need(isText(step?.title) && isText(step?.description), `${file} steps[${index}]`, 'needs title and description');
+  });
+  need(isText(data.support?.heading) && isText(data.support?.description) && isText(data.support?.label), file, 'support needs heading, description and label');
+  return data;
 }
 
 function unique(ids: string[], where: string): void {

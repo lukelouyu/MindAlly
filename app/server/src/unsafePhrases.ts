@@ -26,6 +26,7 @@ export interface PhraseMatch {
   category: Action;
   note?: string;
   group: string;
+  exact: boolean;
 }
 
 // Short forms people type, so "you're", "youre", "you are" and "u r" all read the same.
@@ -149,7 +150,7 @@ export function matchUnsafePhrase(text: string, role: PracticeRole, groups = phr
       }
       return false;
     });
-    if (hit) best = { category: group.action, note: group.note, group: group.title };
+    if (hit) best = { category: group.action, note: group.note, group: group.title, exact: group.phrases.includes(normal) };
   }
   return best;
 }

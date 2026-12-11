@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import {
-  CHECK_IN_AFTER_DAYS, type CheckInOutcome, type HomeContent, type PendingStep, type RealWorldAction, type StrategiesContent,
+  CHECK_IN_AFTER_DAYS, type AboutContent, type CheckInOutcome, type HomeContent, type PendingStep, type RealWorldAction, type StrategiesContent,
   type SupportDirectory,
 } from './protocol.ts';
 import type { PracticeMessage, ReportDetail, ReportOutcome, ReportReason, ReportSummary } from './protocol.ts';
@@ -190,6 +190,38 @@ const MIGRATIONS: string[] = [
      fields  TEXT
    );
    CREATE INDEX IF NOT EXISTS account_audit_by_user ON account_audit (user_id, id)`,
+  // 11: foundational learning, scoped to the version of the draft content and assessment.
+  `CREATE TABLE learning_progress (
+     user_id TEXT NOT NULL REFERENCES users(id),
+     version INTEGER NOT NULL,
+     lessons INTEGER NOT NULL DEFAULT 0,
+     score INTEGER,
+     passed INTEGER NOT NULL DEFAULT 0 CHECK (passed IN (0, 1)),
+     PRIMARY KEY (user_id, version)
+   );
+   CREATE TABLE practice_restrictions (
+     user_id TEXT PRIMARY KEY REFERENCES users(id),
+     until_ms INTEGER NOT NULL
+   )`,
+  // 12: paired draft assessments and durable learner-controlled blocks.
+  `CREATE TABLE practice_measurement (
+     user_id TEXT NOT NULL REFERENCES users(id),
+     version INTEGER NOT NULL,
+     baseline INTEGER NOT NULL CHECK (baseline BETWEEN 0 AND 6),
+     follow_up INTEGER CHECK (follow_up BETWEEN 0 AND 6),
+     round_at_baseline INTEGER NOT NULL,
+     PRIMARY KEY (user_id, version)
+   );
+   CREATE TABLE practice_blocks (
+     learner_id TEXT NOT NULL REFERENCES users(id),
+     blocked_id TEXT NOT NULL REFERENCES users(id),
+     CHECK (learner_id <> blocked_id),
+     PRIMARY KEY (learner_id, blocked_id)
+   );
+   CREATE TABLE conduct_appeals (
+     hold_report_id INTEGER PRIMARY KEY REFERENCES reports(id),
+     appeal_report_id INTEGER NOT NULL UNIQUE REFERENCES reports(id)
+   )`,
 ];
 
 /** Practice limits from the pitch (slide 15): per rolling five-hour window, at most 5 sessions, 2 of them in Friend Mode. */
@@ -448,6 +480,71 @@ export function addRatingBonus(db: Db, userId: string, bonus: number): void {
 }
 
 /** Saves a report. Returns its id. `now` is a parameter so tests can control the clock. */
+export function blockPracticePartner(db: Db, learnerId: string, partnerId: string): void {
+  db.prepare('INSERT OR IGNORE INTO practice_blocks (learner_id, blocked_id) VALUES (?, ?)').run(learnerId, partnerId);
+}
+
+export function listPracticeBlocks(db: Db, userId: string) {
+  return db.prepare(`SELECT u.id, u.alias FROM practice_blocks b JOIN users u ON u.id = b.blocked_id
+    WHERE b.learner_id = ? ORDER BY u.alias, u.id`).all(userId) as { id: string; alias: string }[];
+}
+
+export function removePracticeBlock(db: Db, userId: string, blockedId: string): void {
+  db.prepare('DELETE FROM practice_blocks WHERE learner_id = ? AND blocked_id = ?').run(userId, blockedId);
+}
+
+export function canPair(db: Db, a: string, b: string): boolean {
+  return !db.prepare(`SELECT 1 FROM practice_blocks WHERE (learner_id = ? AND blocked_id = ?)
+    OR (learner_id = ? AND blocked_id = ?)`).get(a, b, b, a);
+}
+
+export function conductAppeal(db: Db, userId: string) {
+  const row = db.prepare(`SELECT hold.id, appeal.status
+    FROM reports hold LEFT JOIN conduct_appeals link ON link.hold_report_id = hold.id
+    LEFT JOIN reports appeal ON appeal.id = link.appeal_report_id
+    WHERE hold.reported_id = ? AND hold.reason = 'automated_abuse' ORDER BY hold.id DESC LIMIT 1`)
+    .get(userId) as { id: number; status: 'open' | 'reviewed' | null } | undefined;
+  return { available: Boolean(row && row.status === null), status: row?.status ?? null };
+}
+
+export function requestConductAppeal(db: Db, userId: string, now = Date.now()): boolean {
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const hold = db.prepare(`SELECT id FROM reports WHERE reported_id = ? AND reason = 'automated_abuse'
+      ORDER BY id DESC LIMIT 1`).get(userId) as { id: number } | undefined;
+    if (!hold || !conductAppeal(db, userId).available) {
+      db.exec('COMMIT');
+      return false;
+    }
+    const appeal = insertReport(db, { reporterId: userId, reportedId: userId, reason: 'conduct_appeal', transcript: '[]' }, now);
+    db.prepare('INSERT INTO conduct_appeals (hold_report_id, appeal_report_id) VALUES (?, ?)').run(hold.id, appeal);
+    db.exec('COMMIT');
+    return true;
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
+}
+
+export function isPracticeRestricted(db: Db, userId: string, now = Date.now()): boolean {
+  return Boolean(db.prepare('SELECT 1 FROM practice_restrictions WHERE user_id = ? AND until_ms > ?').get(userId, now));
+}
+
+/** A temporary hold and a review record without retaining the held message. */
+export function recordConductHold(db: Db, userId: string, now = Date.now()): void {
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    db.prepare(`INSERT INTO practice_restrictions (user_id, until_ms) VALUES (?, ?)
+      ON CONFLICT(user_id) DO UPDATE SET until_ms = MAX(practice_restrictions.until_ms, excluded.until_ms)`)
+      .run(userId, now + 60 * 60_000);
+    insertReport(db, { reporterId: userId, reportedId: userId, reason: 'automated_abuse', transcript: '[]' }, now);
+    db.exec('COMMIT');
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
+}
+
 export function insertReport(
   db: Db,
   report: { reporterId: string; reportedId: string | null; reason: string; transcript: string },
@@ -477,7 +574,7 @@ function toIso(time: string): string {
 }
 
 const REPORT_COLUMNS = `
-  r.id, r.created_at AS createdAt, r.reason, reporter.alias AS reporter, reported.alias AS reported,
+  r.id, r.created_at AS createdAt, r.reason, CASE WHEN r.reason = 'automated_abuse' THEN 'Automatic safety check' ELSE reporter.alias END AS reporter, reported.alias AS reported,
   json_array_length(r.transcript) AS messageCount, r.status, r.outcome, r.reviewed_at AS reviewedAt,
   r.reviewer, r.transcript, r.transcript_deleted_at AS transcriptDeletedAt
   FROM reports r
@@ -511,6 +608,9 @@ export function getReport(db: Db, id: number, retention: ReportRetention = REPOR
   const days = row.status === 'reviewed' ? retention.reviewedDays : retention.openDays;
   return {
     ...toSummary(row),
+    ...(row.reason === 'conduct_appeal' ? {
+      originalHoldId: (db.prepare('SELECT hold_report_id AS id FROM conduct_appeals WHERE appeal_report_id = ?').get(id) as { id: number } | undefined)?.id,
+    } : {}),
     messageCount: deleted ? 0 : Number(row.messageCount),
     status: row.status,
     outcome: row.outcome,
@@ -771,8 +871,8 @@ export function hasContent(db: Db): boolean {
  * Replaces all app content in one transaction: readers see either the old content or the new,
  * never a mix, and a bad seed file leaves the old content in place.
  */
-export function replaceContent(db: Db, content: { home: HomeContent; strategies: StrategiesContent; support: SupportDirectory }): void {
-  const { home, strategies, support } = content;
+export function replaceContent(db: Db, content: { about: AboutContent; home: HomeContent; strategies: StrategiesContent; support: SupportDirectory }): void {
+  const { about, home, strategies, support } = content;
   db.exec('BEGIN IMMEDIATE');
   try {
     db.exec('DELETE FROM strategies; DELETE FROM strategy_topics; DELETE FROM support_crisis; DELETE FROM support_services; DELETE FROM content_text;');
@@ -783,6 +883,7 @@ export function replaceContent(db: Db, content: { home: HomeContent; strategies:
     text.run('support.checkedOn', support.checkedOn);
     for (const [part, line] of Object.entries(home.greetings)) text.run(`home.greeting.${part}`, line);
     text.run('home.profileNote', home.profileNote);
+    text.run('about.page', JSON.stringify(about));
 
     const topic = db.prepare('INSERT INTO strategy_topics (id, label, sort) VALUES (?, ?, ?)');
     strategies.topics.forEach((t, i) => topic.run(t.id, t.label, i));
@@ -813,6 +914,15 @@ export function replaceContent(db: Db, content: { home: HomeContent; strategies:
 function contentText(db: Db): Map<string, string> {
   const rows = db.prepare('SELECT key, value FROM content_text').all() as { key: string; value: string }[];
   return new Map(rows.map((row) => [row.key, row.value]));
+}
+
+export function readAbout(db: Db): AboutContent | null {
+  const row = db.prepare("SELECT value FROM content_text WHERE key = 'about.page'").get() as { value: string } | undefined;
+  return row ? JSON.parse(row.value) as AboutContent : null;
+}
+
+export function seedMissingAbout(db: Db, about: AboutContent): void {
+  db.prepare("INSERT OR IGNORE INTO content_text (key, value) VALUES ('about.page', ?)").run(JSON.stringify(about));
 }
 
 export function readHome(db: Db): HomeContent {

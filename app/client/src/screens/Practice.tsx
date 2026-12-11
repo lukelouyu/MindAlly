@@ -12,7 +12,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { io } from 'socket.io-client';
 import type { PracticeState, SessionAllowance } from '../../../server/src/protocol.ts';
 import type { MeState } from '../App.tsx';
-import { readToken } from '../api.ts';
+import { loadLearning, readToken } from '../api.ts';
 import { BottomLinks, Toast, TopBar, type ToastMessage } from '../components.tsx';
 import { navigate } from '../router.ts';
 import { Debrief, Thanks } from './practice/Debrief.tsx';
@@ -25,7 +25,7 @@ import { getReply, TimerChip, useSecondsLeft, type PracticeSocket } from './prac
 export function Practice({ meState, onRoundSaved }: { meState: MeState; onRoundSaved: () => Promise<void> }) {
   const token = meState.status === 'ready' ? readToken() : null;
   const sessions = meState.status === 'ready' ? meState.me.sessions : undefined;
-  if (token) return <PracticeRoom key={token} token={token} sessions={sessions} onRoundSaved={onRoundSaved} />;
+  if (token) return <PracticeEntry key={token} token={token} sessions={sessions} onRoundSaved={onRoundSaved} />;
   return (
     <div className="screen">
       <div className="view">
@@ -42,6 +42,36 @@ export function Practice({ meState, onRoundSaved }: { meState: MeState; onRoundS
             </p>
           )}
         </div>
+      </div>
+    </div>
+  );
+}
+
+function PracticeEntry(props: Parameters<typeof PracticeRoom>[0]) {
+  const [access, setAccess] = useState<{ allowed: boolean; message: string } | null>(null);
+  useEffect(() => {
+    let current = true;
+    loadLearning().then((status) => {
+      if (current) setAccess({
+        allowed: !status.pilotRequired || (status.passed && status.approved),
+        message: status.passed ? 'Live practice is limited to participants approved by the pilot organiser.'
+          : 'Complete foundational learning and the assessment to prepare for live practice.',
+      });
+    }).catch((error: Error) => {
+      if (current) setAccess({ allowed: false, message: error.message });
+    });
+    return () => { current = false; };
+  }, []);
+  if (access?.allowed) return <PracticeRoom {...props} />;
+  return (
+    <div className="screen">
+      <div className="view">
+        <TopBar title="Live practice" onBack={() => navigate('home')} />
+        <main className="body learning">
+          <p role="status">{access?.message ?? 'Checking practice access…'}</p>
+          <a className="btn primary" href="#/learn">Foundational learning</a>
+          <a href="#/support">Find Support</a>
+        </main>
       </div>
     </div>
   );
@@ -193,7 +223,8 @@ function PracticeRoom({ token, sessions, onRoundSaved }: { token: string; sessio
   } else if (room?.phase === 'swap') {
     content = <Swap room={room} onReady={ready} />;
   } else if (room?.phase === 'paused') {
-    content = <Paused room={room} onReady={ready} />;
+    content = <Paused room={room} onReady={ready} onSupport={() => setSheet('support')}
+      onEnd={() => socketRef.current?.emit('practice:decline')} />;
   } else if (pending) {
     content = <SafetyCheck ai={Boolean(ai)} busy={busy} onAgree={agree} />;
   } else {
@@ -229,7 +260,7 @@ function PracticeRoom({ token, sessions, onRoundSaved }: { token: string; sessio
         />
       </div>
 
-      {sheet === 'report' && <ReportSheet socket={socketRef.current} onClose={() => setSheet(null)} />}
+      {sheet === 'report' && <ReportSheet socket={socketRef.current} canBlock={Boolean(room?.partner)} onClose={() => setSheet(null)} />}
       {sheet === 'support' && <SupportSheet onClose={() => setSheet(null)} />}
       {sheet === 'code' && (
         <CodeSheet

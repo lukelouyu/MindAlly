@@ -83,19 +83,19 @@ export function createPracticeAI(settings: { apiKey: string; model: string }, re
   }
 
   return {
-    async classify(candidate: string, role: PracticeRole, messages: PracticeMessage[]): Promise<SafetyCategory | null> {
-      const result = await generate(MODERATION_PROMPT, { scenario: SCENARIO, role, turns: context(messages), candidate },
+    async classify(candidate: string, role: PracticeRole, messages: PracticeMessage[], scenario = SCENARIO): Promise<SafetyCategory | null> {
+      const result = await generate(MODERATION_PROMPT, { scenario, role, turns: context(messages), candidate },
         { category: { type: 'string', enum: CATEGORIES } }, 64);
       const category = result?.category;
       return CATEGORIES.find((item) => item === category) ?? null;
     },
-    async hint(role: PracticeRole, messages: PracticeMessage[], support: SupportPick | null = null): Promise<PracticeHint | null> {
+    async hint(role: PracticeRole, messages: PracticeMessage[], support: SupportPick | null = null, scenario = SCENARIO): Promise<PracticeHint | null> {
       const turns = context(messages);
       // Name the message to respond to, apart from the history, so the hint answers what the partner
       // just said. It is taken from the same three turns, so nothing extra is sent.
       const partnerLatest = turns.findLast((turn) => turn.role !== role)?.text ?? null;
       // supportOptions is added only when the partner asked about support, so other hints are unchanged.
-      const data = support ? { scenario: SCENARIO, role, turns, partnerLatest, supportOptions: support.entries } : { scenario: SCENARIO, role, turns, partnerLatest };
+      const data = support ? { scenario, role, turns, partnerLatest, supportOptions: support.entries } : { scenario, role, turns, partnerLatest };
       const result = await generate(HINT_PROMPT, data,
         { coaching: { type: 'string' }, suggestion: { type: 'string' } }, 200);
       if (typeof result?.coaching !== 'string' || typeof result.suggestion !== 'string') return null;

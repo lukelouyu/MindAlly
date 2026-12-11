@@ -15,6 +15,7 @@ import type { MeState } from '../App.tsx';
 import { changePassword, loadHomeContent, newAlias, signOut, updateAccount } from '../api.ts';
 import { Note, Sheet, Toast, TopBar, type ToastMessage } from '../components.tsx';
 import { Icon } from '../icons.tsx';
+import { PracticeSafetySettings } from './PracticeSafetySettings.tsx';
 import { navigate } from '../router.ts';
 import { PasswordField, SchoolLevelPicker, usernameHint } from './AccountForm.tsx';
 
@@ -89,6 +90,8 @@ export function Settings({ meState, onMe }: { meState: MeState; onMe: (me: Me) =
                 </dl>
                 {copy && <p className="set-small">{copy.profileNote}</p>}
               </section>
+
+              <PracticeSafetySettings key={me.joinedAt} />
 
               <section aria-labelledby="set-account">
                 <div className="label" id="set-account">Account</div>

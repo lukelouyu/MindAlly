@@ -30,6 +30,7 @@ import {
   addAccountAudit, deleteAccount, getAdminAccount, listAccountAudit, listAdminAccounts, revokeAllTokens,
   setAccountLocked, setTemporaryPassword, updateAccount, type Db,
 } from './db.ts';
+import { pilotImpact } from './measurement.ts';
 import { hashToken, newToken } from './identity.ts';
 import { findModerator } from './moderation.ts';
 import type { AdminAccount, ApiError, TemporaryPasswordResponse, UpdateAccountRequest } from './protocol.ts';
@@ -69,7 +70,7 @@ function requireAdmin(admins: readonly Moderator[]) {
   };
 }
 
-export function accountAdminRouter(db: Db, options: { admins?: readonly Moderator[]; now?: () => number } = {}): express.Router {
+export function accountAdminRouter(db: Db, options: { admins?: readonly Moderator[]; pilot?: ReadonlySet<string>; now?: () => number } = {}): express.Router {
   const router = express.Router();
   const now = options.now ?? Date.now;
   router.use(requireAdmin(options.admins ?? []));
@@ -83,6 +84,10 @@ export function accountAdminRouter(db: Db, options: { admins?: readonly Moderato
   };
   /** Nobody keeps a session: a replacement hash nobody holds. */
   const signOutEverywhere = (userId: string) => revokeAllTokens(db, userId, hashToken(newToken()));
+
+  router.get('/impact', (_req, res) => {
+    res.json({ impact: pilotImpact(db, options.pilot, now()) });
+  });
 
   router.get('/accounts', (req, res) => {
     const q = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 40) : '';

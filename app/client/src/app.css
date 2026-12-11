@@ -10,7 +10,7 @@ html, body { margin: 0; height: 100%; }
 body { background: var(--cream); color: var(--green-ink); -webkit-text-size-adjust: 100%; }
 button, textarea, input { font: inherit; color: inherit; }
 img { max-width: 100%; }
-:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+:focus-visible { outline: 3px solid #184f3c; outline-offset: 2px; box-shadow: 0 0 0 2px #fff; }
 
 /* One screen = one phone display. Sheets and overlays are positioned inside it. */
 .screen {
@@ -76,6 +76,7 @@ img { max-width: 100%; }
 .urgent-txt b { display: block; font-size: 15.5px; color: #7d1f16; line-height: 1.25; }
 .urgent-txt small { display: block; font-size: 13px; color: var(--muted); margin-top: 1px; }
 .urgent-chev { flex: none; color: #7d1f16; display: grid; transition: transform .2s ease; }
+.urgent-bar:focus-visible, .opt:focus-visible { outline-offset: -4px; }
 .urgent.open .urgent-chev { transform: rotate(180deg); }
 .urgent-lines { padding: 2px 14px 12px; }
 .uline { padding: 10px 0; border-top: 1px solid #f1d5cf; }
@@ -122,7 +123,7 @@ img { max-width: 100%; }
   box-shadow: 0 1px 2px rgba(18, 56, 44, .05); transition: border-color .15s ease, box-shadow .15s ease, transform .12s ease;
 }
 .svc-item:active { transform: scale(.99); }
-.svc-item:focus-within { border-color: #154734; }
+.svc-item:focus-within { outline: 2px solid #154734; outline-offset: 2px; }
 .svc-head { display: flex; align-items: flex-start; gap: 12px; }
 .svc-head-txt { flex: 1; min-width: 0; }
 .svc-meta { display: flex; align-items: center; gap: 8px; padding-top: 2px; font-size: 13px; font-weight: 600; color: var(--muted); line-height: 1.35; }
@@ -464,7 +465,7 @@ h1.home-hello { margin: 0; padding-top: 0; font-size: 40px; }
 .profile-name { margin: 0 0 12px; font-size: 24px; font-weight: 800; color: var(--green-ink); }
 .profile-facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0 0 14px; }
 .profile-facts div { background: var(--sage); border-radius: 12px; padding: 10px 12px; min-width: 0; }
-.profile-facts dt { font-size: 12px; color: var(--muted); }
+.profile-facts dt { font-size: 12px; color: #4e5e55; overflow-wrap: anywhere; }
 .profile-facts dd { margin: 2px 0 0; font-size: 18px; font-weight: 800; color: var(--green-ink); overflow-wrap: anywhere; }
 
 @media (prefers-reduced-motion: reduce) {
@@ -483,6 +484,7 @@ h1.home-hello { margin: 0; padding-top: 0; font-size: 40px; }
 .home-side { justify-content: flex-end; gap: 12px; }
 .home-side b { font-size: 26px; line-height: 1.1; }
 .home-cta { margin: 20px 0 8px; }
+.home-cta + .home-cta { margin-top: 0; }
 
 /* Mindfulness & coping strategies */
 .strat { margin-top: 24px; }
@@ -643,8 +645,30 @@ h1.home-hello { margin: 0; padding-top: 0; font-size: 40px; }
 .set-rows .navrow { font-size: 17px; padding: 10px 0; }
 .set-sheet-btns { display: flex; gap: 10px; }
 
-.acct-card { margin: 8px 0 12px; display: flex; flex-direction: column; gap: 6px; }
-.acct-card h3 { margin: 2px 0 0; font-size: 18px; }
-.acct-card-btns { display: flex; gap: 10px; margin-top: 8px; }
-.acct-card-btns .btn.small { flex: 1; min-height: 44px; height: 44px; padding: 0 12px; box-shadow: none; }
-.acct-card .acct-switch { padding: 4px; font-size: 13.5px; }
+.learning { display: grid; gap: 12px; align-content: start; overflow-wrap: anywhere; }
+.learning h1, .learning h2, .learning h3, .learning p, .learning dl { margin: 0; }
+.learning progress { width: 100%; accent-color: #2a7a5f; }
+.learning-card { display: grid; gap: 12px; padding: 16px; border: 1px solid #b8c8be; border-radius: 12px; }
+.learning fieldset { min-width: 0; padding: 8px 12px; border: 1px solid #b8c8be; }
+.learning fieldset label { display: block; padding-block: 7px; }
+.learning dt { font-weight: 700; }
+.learning dd { margin: 2px 0 12px; }
+.learning .btn { min-height: 44px; white-space: normal; }
+.learning :focus-visible { outline: 2px solid #1b5f4a; outline-offset: 3px; }
+.about-steps { display: grid; gap: 10px; margin: 0; padding-inline-start: 1.4em; }
+.about a.btn { text-decoration: none; }
+.about a.btn:not(.primary) { color: var(--green-ink); }
+
+.home-main a.navrow { color: inherit; text-decoration: none; }
+@media (hover: hover) {
+  .home-main a.navrow:hover { opacity: .86; }
+}
+.home-main a.navrow:active { opacity: .72; }
+
+/* These controls remove the browser outline in the prototype styles. Keep an inset ring
+   for keyboards so the cue is visible even inside the clipping sheet or composer. */
+.field input:focus-visible,
+.codein:focus-visible,
+.dial-face:focus-visible,
+.composer textarea:focus-visible,
+.fb:focus-visible { outline: 3px solid #184f3c; outline-offset: -3px; }

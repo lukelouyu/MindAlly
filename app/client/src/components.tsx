@@ -66,19 +66,40 @@ export function Sheet(props: { label: string; onClose: () => void; locked?: bool
 
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
+    const sheet = sheetRef.current;
+    if (!sheet) return;
+    // Keep background controls out of both sequential focus and the accessibility tree.
+    const background: HTMLElement[] = [];
+    for (let node: HTMLElement = sheet.parentElement!; node.parentElement && node !== document.body; node = node.parentElement) {
+      for (const sibling of node.parentElement.children) {
+        if (sibling !== node && sibling instanceof HTMLElement && !sibling.inert) {
+          sibling.inert = true;
+          background.push(sibling);
+        }
+      }
+    }
     const focusables = () =>
-      Array.from(sheetRef.current?.querySelectorAll<HTMLElement>('button, a[href], textarea, input') ?? []);
-    focusables()[0]?.focus({ preventScroll: true }); // move focus in, but keep the sheet scrolled to its top
+      Array.from(sheet.querySelectorAll<HTMLElement>('button, a[href], textarea, input, select, summary, [tabindex]'))
+        .filter((item) => !item.matches(':disabled') && item.tabIndex >= 0 && item.getClientRects().length > 0);
+    (focusables()[0] ?? sheet).focus({ preventScroll: true });
 
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !locked) onCloseRef.current();
       if (e.key !== 'Tab') return;
       // Keep Tab inside the sheet while it is open.
       const items = focusables();
-      if (items.length === 0) return;
+      if (items.length === 0) {
+        e.preventDefault();
+        sheet.focus();
+        return;
+      }
       const first = items[0];
       const last = items[items.length - 1];
-      if (e.shiftKey && document.activeElement === first) {
+      const current = items.findIndex((item) => item === document.activeElement);
+      if (current === -1) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+      } else if (e.shiftKey && document.activeElement === first) {
         e.preventDefault();
         last.focus();
       } else if (!e.shiftKey && document.activeElement === last) {
@@ -89,6 +110,7 @@ export function Sheet(props: { label: string; onClose: () => void; locked?: bool
     window.addEventListener('keydown', onKey);
     return () => {
       window.removeEventListener('keydown', onKey);
+      for (const sibling of background) sibling.inert = false;
       opener?.focus?.(); // give focus back to whatever opened the sheet
     };
   }, [locked]);
@@ -96,7 +118,7 @@ export function Sheet(props: { label: string; onClose: () => void; locked?: bool
   return (
     <div className="sheet-wrap">
       <div className="overlay" onClick={locked ? undefined : () => onCloseRef.current()} />
-      <div className="sheet" role="dialog" aria-modal="true" aria-label={label} ref={sheetRef}>
+      <div className="sheet" role="dialog" aria-modal="true" aria-label={label} tabIndex={-1} ref={sheetRef}>
         <div className="grab" />
         {children}
       </div>

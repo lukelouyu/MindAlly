@@ -1,12 +1,12 @@
 import type { PracticeHint, PracticeMessage, PracticeRole, SafetyCategory } from './protocol.ts';
+import { GROUP_PROJECT_SCENARIO, type LiveScenario } from './liveScenarios.ts';
 import type { SupportPick } from './supportHints.ts';
 import { matchUnsafePhrase, phraseGroups } from './unsafePhrases.ts';
 
 // Read the unsafe phrase list now, so a broken server/safety/unsafe-phrases.md stops startup.
 phraseGroups();
 
-export const SCENARIO =
-  'A usually upbeat groupmate has missed two project meetings. Ari wants to check in privately. The groupmate can talk or ask for space.';
+export const SCENARIO = GROUP_PROJECT_SCENARIO;
 
 // Start with the prototype rules. Handle direct safety disclosures separately from mentions
 // that may be about someone else or part of the scenario.
@@ -68,9 +68,12 @@ const MINIMISING = /\b(?:just get over it|snap out of it|(?:it|that)['’]?s not
 const SEVERITY: SafetyCategory[] = ['end', 'pause', 'personal_info', 'warning', 'language', 'cue', 'allow'];
 
 /** The built-in rules plus the phrase list; the more serious result wins. `note` comes from the list. */
-export function reviewPracticeText(text: string, role: PracticeRole): { category: SafetyCategory; note?: string } {
+export function reviewPracticeText(text: string, role: PracticeRole): { category: SafetyCategory; note?: string; severeConduct?: boolean } {
   const builtIn = builtInCheck(text, role);
   const listed = matchUnsafePhrase(text, role);
+  if (listed?.category === 'end' && listed.exact && builtIn !== 'end') {
+    return { category: 'end', note: listed.note, severeConduct: true };
+  }
   if (listed && SEVERITY.indexOf(listed.category) <= SEVERITY.indexOf(builtIn)) return { category: listed.category, note: listed.note };
   return { category: builtIn };
 }
@@ -95,8 +98,10 @@ function builtInCheck(text: string, role: PracticeRole): SafetyCategory {
 }
 
 /** `support`: Find Support entries chosen for the partner's latest message (see supportHints.ts), if it asks about support. */
-export function reviewedHint(role: PracticeRole, messages: PracticeMessage[], support: SupportPick | null = null): PracticeHint {
+export function reviewedHint(role: PracticeRole, messages: PracticeMessage[], support: SupportPick | null = null, scenario?: LiveScenario): PracticeHint {
   const opening = messages.length === 0;
+  if (opening && scenario) return role === 'talker' ? hint('Open at your own pace.', scenario.start)
+    : hint(scenario.listener, scenario.opening);
   if (role === 'talker') {
     return opening
       ? hint('Open at your own pace.', 'Hey Ari. I know I missed the meetings. It’s been a hard week.')

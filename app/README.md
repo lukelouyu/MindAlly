@@ -265,7 +265,7 @@ Code: `server/src/accountAdmin.ts`, `client/admin.html`, `client/src/admin/`. Te
 | `server/src/account.ts` | Optional accounts: password hashing (scrypt), validation, sign-in lockout |
 | `server/src/accountAdmin.ts` | Account tracker API for admins (ADMIN_KEYS) |
 | `client/admin.html`, `client/src/admin/` | Account tracker page (not linked from the learner app) |
-| `server/seed/` | App content as JSON: Home header lines (`home.json`), coping strategies (`strategies.json`) and the Find Support directory (`support.json`, **re-check entries before a pilot**). Loaded into SQLite by `npm run content:seed`; a new database is filled automatically |
+| `server/seed/` | App content as JSON. Includes the About guide (`about.json`), Home header lines (`home.json`), coping strategies (`strategies.json`) and the Find Support directory (`support.json`). Run `npm run content:seed` after editing these files. New databases are seeded automatically. |
 | `server/src/content.ts` | Checks the seed files and loads them into the database |
 | `server/safety/unsafe-phrases.md` | Phrases held in practice chat, read by `server/src/unsafePhrases.ts` |
 | `server/scripts/demo.ts`, `demoFixtures.ts` | Demo commands and the 100 fixed demo users |
@@ -283,3 +283,42 @@ Code: `server/src/accountAdmin.ts`, `client/admin.html`, `client/src/admin/`. Te
 | 5. Claude AI hints and check | Available with server credentials |
 | 6. Debrief, points, real-world step, follow-up | |
 | 7. Tests, QA run, launch prep | |
+
+## MindAlly v0.2 pilot workflow
+
+Use Node 24 or newer. From this directory, run `npm ci`, `npm run build` and `npm start`. For UI development, use `npm run dev` after stopping any earlier dev server. Use `npm run demo:start` for the separate, fictional rehearsal database described above.
+
+1. Open **Foundational learning** from Home. Complete the five draft lessons, then take the untimed knowledge assessment and acknowledge the safety rules. The demonstration pass mark is 4 out of 5. Learners can return to the lessons and retry without a penalty. **Try untimed solo practice** and **Find Support** are available before approval.
+2. For a supervised pilot, have participants register with a made-up username. The organiser verifies eligibility for a single group under the institution's safeguarding policy and obtains the approved account IDs from the admin API. Set `MINDALLY_PILOT_USER_IDS` to those comma-separated IDs and restart the server. An empty list keeps live practice closed. The server checks the same rules for Random Mode, Friend Mode and joining by code, and checks again before recording the start. Keep the rehearsal server and credentials separate from participant data.
+3. In live practice, a potential distress pause stops the timer and holds the message. Only the sender receives the private support prompt. Both participants must request continuation after a pause. An apparent serious disclosure ends practice and offers direct support. Existing base points are kept.
+4. An exact match to a listed severe conduct phrase ends practice and places a one-hour hold on that identity. The moderator console receives an automatic review record with no held text. The hold expires automatically. A review record alone does not send anything to a counsellor or impose a permanent sanction.
+5. Home still offers the optional seven-day check-in for a chosen real-world action. **Your progress** under Foundational learning shows actual lesson and assessment results and the learner's completed rounds.
+
+Migration 11 adds two tables. `learning_progress` stores a lesson bitset, the latest assessment score and whether the learner has passed, keyed by the existing identity and content version. `practice_restrictions` stores the time until which a user cannot start live practice. Existing accounts, sessions and points carry forward. Back up the SQLite file before deployment and increment the learning version when changing the assessed curriculum.
+
+### Verification
+
+- `npm run typecheck`, `npm test` and `npm run build` check the server types, server regressions and production client.
+- Run `npx playwright install chromium` once, then `npm run test:e2e`. To use a locally installed Chrome on PowerShell, set `$env:PLAYWRIGHT_CHANNEL='chrome'`. Playwright starts a scratch server with an in-memory database. It covers the mobile learning flow, retry, saved progress, the pilot gate and public support access.
+- Singapore crisis contacts in Find Support were checked on 11 December 2026 against the [Ministry of Health mental health services directory](https://www.moh.gov.sg/seeking-healthcare/find-a-facility-or-service/mental-health-services/) and [Samaritans of Singapore services](https://www.sos.org.sg/our-services/).
+
+### Stakeholder feedback and proposal coverage
+
+| Feedback | Implemented or retained | Pending |
+| --- | --- | --- |
+| Interview context | About MindAlly guides learners through their first lesson, solo practice, and finding support. | Broader research and evaluation |
+| Listener suitability and harmful comments | Draft learning, competency gate, organiser approval, private coaching, server message holds and a time-limited conduct review path | Professional review, richer moderation and appeals, and participant blocking |
+| Crisis disclosure | Private support cue, timer interruption, independent exit, public support directory and no conduct hold for disclosures | A reviewed escalation and referral protocol |
+| Forum governance | The existing forum preview remains informational. | Moderated institution communities |
+| Course and practice governance | Five marked draft lessons and three untimed, fictional solo scenarios | Professional approvals, a publishing workflow, and a broader live scenario library |
+| Impact measurement | Personal results, practice rounds and the existing voluntary seven-day check-in | Paired pre/post measurement, aggregate reporting and accessibility evaluation |
+| Resources and partnerships | About MindAlly lists the staffing and review roles a pilot needs. | Agreements and trained staffing |
+
+The role-play and learning flows can be demonstrated with synthetic users. Institutional use requires professional content and safety review and an approved operating protocol. The latest assessment is a knowledge check. It does not measure changes attributable to live practice.
+
+### Follow-up features
+
+- **Foundational learning → Optional practice checks.** Save the before-practice check, complete a live round, then return for the after-practice check. The separate 80% eligibility assessment is still required for live pilot access.
+- **Practice → Report → Block this practice partner.** Confirm to avoid future pairings. **Settings → Practice safety** lists your blocks and lets you undo them. If your latest conduct hold is eligible for review, use **Request a review** in the same section. The request is queued and the hold expires on its existing timer.
+- **Admin tracker → Pilot impact.** Load paired-score averages and check-in totals for the configured group. The minimum group size is 10, and small populated result groups are suppressed. The panel shows descriptive results using the latest due check-in for each account.
+- Migration 12 adds `practice_measurement`, `practice_blocks` and `conduct_appeals`. Live pilot scenarios are draft material and use the same scenario on both devices.

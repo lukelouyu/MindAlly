@@ -10,8 +10,7 @@
  * Everything in the header is real data: the streak and the profile come from /api/me (worked
  * out from saved rounds), and the greeting lines come from /api/home (server/seed/home.json).
  * Under Let's practise, the optional 1-week check-in on the learner's real-world step (CheckInCard).
- * The profile icon opens Settings. A guest (no account yet) also sees a small, dismissible
- * "Create account" card; accounts are optional, so "Not now" hides it on this device.
+ * The profile icon opens Settings, where learners can manage their account.
  */
 import { useCallback, useEffect, useState } from 'react';
 import type { HomeContent } from '../../../server/src/protocol.ts';
@@ -26,18 +25,6 @@ import { Strategies } from './Strategies.tsx';
 
 type OpenSheet = null | 'forum';
 
-// Remembers "Not now" on the account card. Per slot, like the token, so duo.html's two learners differ.
-const SLOT = new URLSearchParams(window.location.search).get('slot');
-const ACCOUNT_CARD_KEY = `mindally.accountCardHidden${SLOT ? `.${SLOT}` : ''}`;
-
-function accountCardHidden(): boolean {
-  try {
-    return localStorage.getItem(ACCOUNT_CARD_KEY) === '1';
-  } catch {
-    return false; // storage blocked: show the card; "Not now" then hides it for this visit
-  }
-}
-
 /** Which greeting line fits the device's clock right now. */
 function partOfDay(hour = new Date().getHours()): keyof HomeContent['greetings'] {
   if (hour >= 5 && hour < 12) return 'morning';
@@ -50,7 +37,6 @@ export function Home({ meState, onRefresh }: { meState: MeState; onRefresh: () =
   const [sheet, setSheet] = useState<OpenSheet>(null);
   const [copy, setCopy] = useState<HomeContent | null>(null);
   const [contentVersion, setContentVersion] = useState(0); // bumped by pull-to-refresh: reload all content
-  const [hideAccountCard, setHideAccountCard] = useState(accountCardHidden);
   const me = meState.status === 'ready' ? meState.me : null;
   const show = (n: number | undefined) => (me ? String(n) : '–'); // a dash while loading
 
@@ -145,6 +131,7 @@ export function Home({ meState, onRefresh }: { meState: MeState; onRefresh: () =
               </div>
             </div>
 
+            <a className="btn home-cta" href="#/learn">Foundational learning</a>
             <button className="btn primary home-cta" onClick={() => navigate('practice')}>
               <Icon name="heart" /> Let's practise
             </button>
@@ -153,37 +140,13 @@ export function Home({ meState, onRefresh }: { meState: MeState; onRefresh: () =
                 learner's identity, since a first visit has no token until /api/me answers. */}
             {me && <CheckInCard reloadKey={contentVersion} />}
 
-            {/* Optional account, offered to guests. Practice works the same without one. */}
-            {me && !me.account && !hideAccountCard && (
-              <div className="card acct-card">
-                <div className="tag">Optional</div>
-                <h3>Keep your progress</h3>
-                <p>Create a free account to keep your points and streak, and sign in on another device. No name or email needed.</p>
-                <div className="acct-card-btns">
-                  <button className="btn primary small" onClick={() => navigate('register')}>
-                    Create account
-                  </button>
-                  <button
-                    className="btn small"
-                    onClick={() => {
-                      setHideAccountCard(true);
-                      try {
-                        localStorage.setItem(ACCOUNT_CARD_KEY, '1');
-                      } catch {
-                        // storage blocked: hidden for this visit only
-                      }
-                    }}
-                  >
-                    Not now
-                  </button>
-                </div>
-                <button className="acct-switch" onClick={() => navigate('sign-in')}>
-                  I already have an account
-                </button>
-              </div>
-            )}
-
             <nav aria-label="More">
+              <a className="navrow" href="#/about">
+                <span className="ic" aria-hidden="true">
+                  <Icon name="heart" />
+                </span>
+                About MindAlly<span className="chev" aria-hidden="true">›</span>
+              </a>
               <button className="navrow" onClick={() => navigate('support')}>
                 <span className="ic">
                   <Icon name="buoy" />

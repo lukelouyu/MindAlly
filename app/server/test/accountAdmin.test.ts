@@ -81,6 +81,13 @@ describe('access', () => {
     expect((await call('/admin/accounts', { adminKey: token })).status).toBe(401);
   });
 
+  it('requires an admin key for the pilot impact summary and withholds an unconfigured cohort', async () => {
+    expect((await call('/admin/impact', { adminKey: moderator.key })).status).toBe(401);
+    const response = await asAdmin('/admin/impact');
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    expect(await response.json()).toEqual({ impact: null });
+  });
+
   it('lets an admin in, never caches, and never sends a password hash', async () => {
     await learner();
     const res = await asAdmin('/admin/accounts');

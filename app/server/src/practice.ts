@@ -1,13 +1,15 @@
+import { practiceEligibility } from './learning.ts';
 import { randomInt, randomUUID } from 'node:crypto';
 import { MAX_MINUTES, MIN_MINUTES } from './protocol.ts';
 import type { Server } from 'node:http';
 import { Server as SocketServer, type Socket } from 'socket.io';
 import {
-  addRatingBonus, insertReport, readSupportDirectory, recordCompletedRound, SESSION_LIMITS, sessionLimitProblem, sessionUsage, startPracticeSession,
+  addRatingBonus, blockPracticePartner, canPair, insertReport, isPracticeRestricted, recordConductHold, readSupportDirectory, recordCompletedRound, SESSION_LIMITS, sessionLimitProblem, sessionUsage, startPracticeSession,
   type Db, type SessionLimits, type UserRow,
 } from './db.ts';
 import { findUserByToken } from './identity.ts';
 import type { PracticeAI } from './practiceAI.ts';
+import { liveScenario, type LiveScenario } from './liveScenarios.ts';
 import { reviewedHint, reviewPracticeText, SCENARIO } from './practiceSafety.ts';
 import { supportFor } from './supportHints.ts';
 import type {
@@ -30,6 +32,7 @@ type Room = {
   sessionId: string; // unique for this practice; saved with each completed round
   mode: PracticeMode;
   minutes: number;
+  scenario?: LiveScenario;
   hostRole: PracticeRole; // round-1 role chosen by whoever opened the room
   seats: Seat[];
   phase: PracticePhase;
@@ -39,6 +42,7 @@ type Room = {
   endsAt: number;
   version: number;
   checking: boolean;
+  supportFor?: Seat;
   messages: PracticeMessage[];
   nextMessageId: number;
   timer?: NodeJS.Timeout;
@@ -71,7 +75,7 @@ function roleOf(room: Room, seat: Seat): PracticeRole {
 export function attachPractice(
   server: Server,
   db: Db,
-  options: { ai?: PracticeAI; roundMs?: number; idleMs?: number; limits?: SessionLimits } = {},
+  options: { ai?: PracticeAI; roundMs?: number; idleMs?: number; limits?: SessionLimits; pilot?: ReadonlySet<string> } = {},
 ) {
   // How long a room may sit waiting for the next step (a partner, Ready, a paused round) before it
   // closes as "expired". Tests shorten it; the app always uses 15 minutes.
@@ -95,17 +99,20 @@ export function attachPractice(
         phase: room.phase,
         round: room.round,
         role: roleOf(room, seat),
-        scenario: SCENARIO,
+        scenario: room.scenario?.context ?? SCENARIO,
+        scenarioTitle: room.scenario?.title,
+        scenarioRoleTip: room.scenario?.[roleOf(room, seat)],
         partner: room.seats.find((other) => other !== seat)?.user.alias ?? null,
         ready: seat.ready,
         warning: seat.warning,
+        privateSupport: room.phase === 'paused' && room.supportFor === seat,
         timer: {
           remainingMs: room.phase === 'chat' ? Math.max(0, room.endsAt - Date.now()) : room.remainingMs,
           totalMs: room.roundMs,
           running: room.phase === 'chat',
         },
         messages: room.messages,
-        endReason: reason === 'safety' && seat !== sender ? 'partner_safety' : reason,
+        endReason: (reason === 'safety' || reason === 'conduct') && seat !== sender ? 'partner_safety' : reason,
       });
     }
   }
@@ -177,7 +184,8 @@ export function attachPractice(
     broadcast(room);
   }
 
-  function pause(room: Room, sender: Seat) {
+  function pause(room: Room, sender: Seat, offerSupport = false) {
+    room.supportFor = offerSupport ? sender : undefined;
     room.remainingMs = Math.max(0, room.endsAt - Date.now());
     sender.warning = false;
     setPhase(room, 'paused');
@@ -201,7 +209,8 @@ export function attachPractice(
 
     /** Why this learner can't start a session of this mode now (the session limits), or null. */
     function limitProblem(mode: PracticeMode): string | null {
-      return sessionLimitProblem(sessionUsage(db, user.id, limits), mode, limits);
+      if (isPracticeRestricted(db, user.id)) return 'Live practice is temporarily paused for this account. Try again later.';
+      return practiceEligibility(db, user.id, options.pilot) ?? sessionLimitProblem(sessionUsage(db, user.id, limits), mode, limits);
     }
 
     function currentRoom() {
@@ -220,6 +229,10 @@ export function attachPractice(
         code, sessionId: randomUUID(), mode, minutes: setup.minutes, hostRole: setup.role, seats: [seat], phase: 'waiting', round: 1, roundMs,
         remainingMs: roundMs, endsAt: 0, version: 0, checking: false, messages: [], nextMessageId: 1,
       };
+      if (options.pilot !== undefined) {
+        const currentUser = findUserByToken(db, socket.handshake.auth.token);
+        room.scenario = liveScenario(currentUser?.roundsDone ?? 0);
+      }
       if (mode === 'friend') rooms.set(code, room);
       else searching.add(room);
       occupied.set(user.id, room);
@@ -254,7 +267,8 @@ export function attachPractice(
       const problem = setupProblem(setup) ?? limitProblem('random');
       if (problem) return reply(failure(problem));
       // Same round length only. Prefer someone who wants the other role, so both get their pick.
-      const candidates = [...searching].filter((room) => room.minutes === setup.minutes && room.seats[0].user.id !== user.id);
+      const candidates = [...searching].filter((room) => room.minutes === setup.minutes &&
+        room.seats[0].user.id !== user.id && canPair(db, user.id, room.seats[0].user.id));
       const match = candidates.find((room) => room.hostRole !== setup.role) ?? candidates[0];
       if (match) seatPartner(match);
       else openRoom(setup, 'random');
@@ -282,7 +296,9 @@ export function attachPractice(
       if (now - lastJoinAt < 750) return reply(failure('Wait a moment before trying another code.'));
       lastJoinAt = now;
       const room = rooms.get(code);
-      if (room?.phase !== 'waiting') return reply(failure('This room is unavailable. Check the code with your partner.'));
+      if (room?.phase !== 'waiting' || room.seats[0].user.id === user.id || !canPair(db, user.id, room.seats[0].user.id)) {
+        return reply(failure('This room is unavailable. Check the code with your partner.'));
+      }
       const overLimit = limitProblem('friend');
       if (overLimit) return reply(failure(overLimit));
       seatPartner(room);
@@ -296,6 +312,10 @@ export function attachPractice(
       seat.ready = true;
       if (room.seats.every((participant) => participant.ready)) {
         if (room.phase === 'preview') {
+          if (room.seats.some((participant) => practiceEligibility(db, participant.user.id, options.pilot))) {
+            finish(room, 'error');
+            return reply(failure('Live practice is unavailable for this pairing.'));
+          }
           // The session starts now: record it and award base points, checking the limits again in
           // the same transaction. Each learner was checked on entry and can be in only one room,
           // so this refusal is a backstop (for example, a second server sharing the database).
@@ -337,7 +357,7 @@ export function attachPractice(
         const version = room.version;
         room.checking = true;
         try {
-          category = await ai.classify(text, role, room.messages) ?? 'allow';
+          category = await ai.classify(text, role, room.messages, room.scenario?.context) ?? 'allow';
         } finally {
           room.checking = false;
         }
@@ -360,9 +380,19 @@ export function attachPractice(
           }
           return reply(failure(review.note ?? 'That message was held. Respect the other person’s pace and keep identifying details private.'));
         case 'pause':
-          pause(room, seat);
+          pause(room, seat, !review.note);
           return reply(failure(review.note ?? 'This message was held and the practice was paused.'));
         case 'end':
+          if (review.severeConduct) {
+            try {
+              recordConductHold(db, user.id);
+            } catch {
+              finish(room, 'error');
+              return reply(failure('This message was held and the exercise ended.'));
+            }
+            finish(room, 'conduct', seat);
+            return reply(failure('This message was held. Live practice is temporarily paused for this account.'));
+          }
           finish(room, 'safety', seat);
           return reply(failure('The practice has ended. Find Support is available.'));
         case 'cue':
@@ -388,10 +418,10 @@ export function attachPractice(
       // If the partner asked about support, the listener's hint names options from Find Support.
       const partnerLatest = room.messages.findLast((message) => message.role !== role)?.text;
       const support = role === 'listener' ? supportFor(partnerLatest, readSupportDirectory(db)) : null;
-      const hint = await ai?.hint(role, room.messages, support);
+      const hint = await ai?.hint(role, room.messages, support, room.scenario?.context);
       if (version !== room.version || room.endsAt <= Date.now() || seat.warning) return reply(failure('The round changed. Open AI Hint again in the active round.'));
       const currentHint = messageId === room.nextMessageId ? hint : null;
-      const chosen = currentHint ?? reviewedHint(role, room.messages, support);
+      const chosen = currentHint ?? reviewedHint(role, room.messages, support, room.scenario);
       reply({ ok: true, value: support ? { ...chosen, support: support.entries } : chosen });
     });
 
@@ -419,6 +449,19 @@ export function attachPractice(
         ? { partnerId: room.seats.find((other) => other !== seat)?.user.id ?? null, transcript: room.messages.slice(-20) }
         : last && last.until > Date.now() ? last : { partnerId: null, transcript: [] };
       insertReport(db, { reporterId: user.id, reportedId: context.partnerId, reason, transcript: JSON.stringify(context.transcript) });
+      reply(ok);
+    });
+
+    socket.on('practice:block-partner', (reply) => {
+      if (typeof reply !== 'function') return;
+      const room = currentRoom();
+      const last = recent.get(user.id);
+      const partnerId = room
+        ? room.seats.find((other) => other !== seat)?.user.id
+        : last && last.until > Date.now() ? last.partnerId : null;
+      if (!partnerId) return reply(failure('There is no current or recent practice partner to block.'));
+      blockPracticePartner(db, user.id, partnerId);
+      if (room) finish(room, 'declined');
       reply(ok);
     });
 

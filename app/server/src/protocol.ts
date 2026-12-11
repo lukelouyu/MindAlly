@@ -185,6 +185,17 @@ export interface SupportDirectory {
 // ---------------------------------------------------------------- Home header copy
 
 /** Words in Home's green header, served by GET /api/home. Greeting keys follow the device's clock. */
+export interface AboutContent {
+  title: string;
+  heading: string;
+  intro: string;
+  stepsHeading: string;
+  steps: { title: string; description: string }[];
+  learnLabel: string;
+  soloLabel: string;
+  support: { heading: string; description: string; label: string };
+}
+
 export interface HomeContent {
   greetings: { morning: string; afternoon: string; evening: string; night: string };
   profileNote: string; // shown in the profile sheet
@@ -240,6 +251,7 @@ export interface ReportSummary {
 
 /** One report opened in the moderator console, with its transcript. */
 export interface ReportDetail extends ReportSummary {
+  originalHoldId?: number;
   status: 'open' | 'reviewed';
   outcome: ReportOutcome | null;
   reviewedAt: string | null;
@@ -263,10 +275,10 @@ export interface PracticeSetup {
   role: PracticeRole;
   agreed: boolean; // ticked both boxes on the safety check
 }
-export type ReportReason = 'unsafe' | 'personal' | 'not_roleplay' | 'other';
+export type ReportReason = 'unsafe' | 'personal' | 'not_roleplay' | 'other' | 'automated_abuse' | 'conduct_appeal';
 export type PracticePhase = 'waiting' | 'preview' | 'chat' | 'swap' | 'paused' | 'ended';
 /** `error`: the server could not save a finished round, so it ended the practice rather than guess. */
-export type PracticeEnd = 'completed' | 'declined' | 'disconnected' | 'expired' | 'safety' | 'partner_safety' | 'error';
+export type PracticeEnd = 'completed' | 'declined' | 'disconnected' | 'expired' | 'safety' | 'partner_safety' | 'conduct' | 'error';
 /** `language`: swearing, held with a gentle note (local rule only; not a warning). */
 export type SafetyCategory = 'allow' | 'personal_info' | 'cue' | 'warning' | 'pause' | 'end' | 'language';
 
@@ -284,12 +296,15 @@ export interface PracticeState {
   round: 1 | 2;
   role: PracticeRole;
   scenario: string;
+  scenarioTitle?: string;
+  scenarioRoleTip?: string;
   partner: string | null;
   ready: boolean;
   warning: boolean;
   timer: { remainingMs: number; totalMs: number; running: boolean };
   messages: PracticeMessage[];
   endReason: PracticeEnd | null;
+  privateSupport?: boolean;
 }
 
 export interface PracticeHint {
@@ -325,10 +340,36 @@ export interface PracticeClientEvents {
   /** Debrief, after a completed practice: 0–5 stars for how supported you felt. Adds stars × 2 to the partner's bonus. */
   'practice:rate': (stars: number, reply: Reply) => void;
   /** Sends a report to a human moderator, with the last 20 messages of the current practice if there is one. */
+  'practice:block-partner': (reply: Reply) => void;
   'practice:report': (reason: ReportReason, reply: Reply) => void;
 }
 
 export interface PracticeServerEvents {
   'practice:state': (state: PracticeState) => void;
   'practice:settings': (settings: { ai: boolean }) => void;
+}
+export interface LearningProgress {
+  completed: number[];
+  score: number | null;
+  passed: boolean;
+  approved: boolean;
+}
+
+export interface LearningStatus extends LearningProgress {
+  pilotRequired: boolean;
+  lessons: { title: string; explanation: string; example: string; prompt: string; choices: string[] }[];
+  assessment: { prompt: string; choices: string[] }[];
+  safetyAgreement: string[];
+}
+export interface PracticeMeasurement {
+  before: number | null;
+  after: number | null;
+  phase: 'before' | 'after' | null;
+  questions: { prompt: string; choices: string[] }[];
+}
+
+export interface PilotImpact {
+  participants: number;
+  pairedScores: { count: number; missing: number; before: number; after: number } | null;
+  outcomes: { did_it: number; tried: number; no_chance: number; skipped: number; unanswered: number; not_due: number } | null;
 }

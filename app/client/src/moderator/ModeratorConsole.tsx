@@ -16,6 +16,8 @@ import {
 const REASONS: Record<ReportReason, string> = {
   unsafe: 'Something unsafe or upsetting was said',
   personal: 'Someone shared or asked for real personal details',
+  conduct_appeal: 'Learner requested a review of their latest practice hold',
+  automated_abuse: 'Automatic review · severe phrase matched',
   not_roleplay: 'Partner isn’t taking part in the role-play',
   other: 'Something else, or a bug',
 };
@@ -195,6 +197,7 @@ function ReportPanel({ report, onReview }: { report: ReportDetail; onReview: (id
       <h2>Report #{report.id}</h2>
       <dl>
         <dt>Reason</dt><dd>{REASONS[report.reason]}</dd>
+        {report.originalHoldId !== undefined && <><dt>Original hold case</dt><dd>#{report.originalHoldId}</dd></>}
         <dt>Sent</dt><dd>{when(report.createdAt)}</dd>
         <dt>Reporter</dt><dd>{report.reporter}</dd>
         <dt>Reported</dt><dd>{report.reported ?? 'No partner (sent outside a practice)'}</dd>

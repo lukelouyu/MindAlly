@@ -7,9 +7,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ensureContent, readSeedFiles, seedContent } from '../src/content.ts';
-import { openDb, readStrategies, readSupportDirectory } from '../src/db.ts';
+import { openDb, readAbout, readStrategies, readSupportDirectory } from '../src/db.ts';
 import { createApp } from '../src/index.ts';
-import type { HomeContent, StrategiesContent, SupportDirectory } from '../src/protocol.ts';
+import type { StrategiesContent } from '../src/protocol.ts';
 
 const tempDirs: string[] = [];
 afterEach(() => {
@@ -17,11 +17,12 @@ afterEach(() => {
 });
 
 /** A copy of the real seed files, changed by `edit`, in a temporary folder. */
-function seedCopy(edit: (files: { home: HomeContent; strategies: StrategiesContent; support: SupportDirectory }) => void): string {
+function seedCopy(edit: (files: ReturnType<typeof readSeedFiles>) => void): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mindally-seed-'));
   tempDirs.push(dir);
   const files = structuredClone(readSeedFiles());
   edit(files);
+  fs.writeFileSync(path.join(dir, 'about.json'), JSON.stringify(files.about));
   fs.writeFileSync(path.join(dir, 'home.json'), JSON.stringify(files.home));
   fs.writeFileSync(path.join(dir, 'strategies.json'), JSON.stringify(files.strategies));
   fs.writeFileSync(path.join(dir, 'support.json'), JSON.stringify(files.support));
@@ -41,10 +42,24 @@ describe('content seeding', () => {
       expect(strategies.strategies.length).toBeGreaterThan(0);
       expect(await (await fetch(`${base}/support`)).json()).toEqual(seed.support);
       expect(await (await fetch(`${base}/home`)).json()).toEqual(seed.home);
+      expect(await (await fetch(`${base}/about`)).json()).toEqual(seed.about);
     } finally {
       server.close();
       db.close();
     }
+  });
+
+  it('backfills About in an existing database without resetting edited content', () => {
+    const db = openDb(':memory:');
+    const edited = seedCopy((files) => { files.about.heading = 'Local heading'; files.home.profileNote = 'Local note'; });
+    seedContent(db, edited);
+    ensureContent(db);
+    expect(readAbout(db)?.heading).toBe('Local heading');
+    db.prepare("DELETE FROM content_text WHERE key = 'about.page'").run();
+    ensureContent(db);
+    expect(readAbout(db)).toEqual(readSeedFiles().about);
+    expect(db.prepare("SELECT value FROM content_text WHERE key = 'home.profileNote'").get()).toEqual({ value: 'Local note' });
+    db.close();
   });
 
   it('applies an edited seed file when the script runs again, and never on a normal start', () => {

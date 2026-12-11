@@ -1,0 +1,27 @@
+{
+  "title": "About MindAlly",
+  "heading": "New to supporting a friend?",
+  "intro": "MindAlly helps you practise what to say when a friend is having a hard time. You don’t need any experience.",
+  "stepsHeading": "How to get started",
+  "steps": [
+    {
+      "title": "Start with a short lesson.",
+      "description": "Learn to check in, listen, and give someone space when they ask for it."
+    },
+    {
+      "title": "Try a situation on your own.",
+      "description": "Pick a reply to a fictional friend and see what might help. Go at your own pace."
+    },
+    {
+      "title": "Practise with a partner when you’re ready.",
+      "description": "Take turns playing a friend and a listener. Live practice may require a short assessment and approval from your pilot organiser."
+    }
+  ],
+  "learnLabel": "Start learning",
+  "soloLabel": "Try solo practice",
+  "support": {
+    "heading": "Looking for real support?",
+    "description": "Use Find Support to explore services for yourself or a friend. You can open it anytime without signing in.",
+    "label": "Find Support"
+  }
+}

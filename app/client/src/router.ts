@@ -8,7 +8,7 @@
 import { useEffect, useState } from 'react';
 
 // An old "#/points" link now opens Home. settings: the profile icon; register / sign-in: the optional account.
-const ROUTES = ['home', 'support', 'practice', 'settings', 'register', 'sign-in'] as const;
+const ROUTES = ['home', 'support', 'practice', 'settings', 'register', 'sign-in', 'learn', 'about', 'solo'] as const;
 export type Route = (typeof ROUTES)[number];
 
 function parse(hash: string): Route {

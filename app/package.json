@@ -23,9 +23,12 @@
     "partner": "npm run partner -w server --",
     "hint:eval": "npm run hint:eval -w server",
     "moderator:key": "npm run moderator:key -w server --",
-    "admin:key": "npm run admin:key -w server --"
+    "admin:key": "npm run admin:key -w server --",
+    "test:e2e": "npm run build && playwright test"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.66.0",
     "concurrently": "^9.1.2"
   },
   "overrides": {

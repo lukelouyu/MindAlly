@@ -22,7 +22,7 @@ function ReadyButton({ room, label, onReady }: { room: PracticeState; label: str
 }
 
 export function Scenario({ room, onReady }: { room: PracticeState; onReady: () => void }) {
-  const scenario = splitScenario(room.scenario);
+  const scenario = room.scenarioTitle ? { title: room.scenarioTitle, body: room.scenario } : splitScenario(room.scenario);
   return (
     <>
       <Progress now={0} />
@@ -41,7 +41,7 @@ export function Scenario({ room, onReady }: { room: PracticeState; onReady: () =
         <div>
           <small>YOU ARE THE</small>
           <b>{roleName(room.role)}</b>
-          <p>{ROLE_TEXT[room.role]}</p>
+          <p>{room.scenarioRoleTip ?? ROLE_TEXT[room.role]}</p>
         </div>
       </div>
       <Note>Chat and timer unlock after both learners tap Ready.</Note>
@@ -65,7 +65,7 @@ export function Swap({ room, onReady }: { room: PracticeState; onReady: () => vo
         <p>
           You’re now the <b>{roleName(room.role)}</b>.
           <br />
-          Same scenario, new perspective.
+          {room.scenarioRoleTip ?? "Same scenario, new perspective."}
         </p>
       </div>
       <ReadyButton room={room} label="Ready for round 2" onReady={onReady} />
@@ -73,26 +73,24 @@ export function Swap({ room, onReady }: { room: PracticeState; onReady: () => vo
   );
 }
 
-/** Shown to both learners when a message suggested real distress. Both must agree to continue. */
-export function Paused({ room, onReady }: { room: PracticeState; onReady: () => void }) {
+/** Each learner can end the exercise. Resuming requires agreement from both. */
+export function Paused({ room, onReady, onSupport, onEnd }: {
+  room: PracticeState; onReady: () => void; onSupport: () => void; onEnd: () => void;
+}) {
   return (
     <>
-      <div className="wait crisis">
+      <div className="wait crisis" role="status">
         <h3>Practice paused</h3>
-        <p>
-          The timer is paused. If something real came up, talk to someone now. It’s free and confidential.
-        </p>
+        {room.privateSupport ? (
+          <p>Support is available. Your message was held, and you can take a break, contact someone you trust, or find support beyond practice.</p>
+        ) : (
+          <p>The timer is paused for safety. You can end the exercise or continue if both learners agree.</p>
+        )}
+        <p>You keep any base points already earned.</p>
       </div>
-      <a className="cbig" href="tel:1771">
-        Call national mindline 1771 · 24/7
-      </a>
-      <div className="cpair">
-        <a href="https://wa.me/6566691771" target="_blank" rel="noopener noreferrer">
-          WhatsApp 6669 1771
-        </a>
-        <a href="tel:1767">Call SOS 1767</a>
-      </div>
-      <ReadyButton room={room} label="Continue practice" onReady={onReady} />
+      {room.privateSupport && <button className="btn primary" onClick={onSupport}>Get support</button>}
+      <button className="btn" onClick={onEnd}>End practice</button>
+      <ReadyButton room={room} label={room.privateSupport ? 'It was fictional · request to continue' : 'Agree to continue'} onReady={onReady} />
     </>
   );
 }
@@ -102,6 +100,7 @@ const END_TEXT: Record<PracticeEnd, string> = {
   declined: 'Someone tapped Decline. No reason needed. Base points are kept once a practice has started.',
   disconnected: 'The connection was lost, so the practice ended. Base points are kept once a practice has started.',
   expired: 'The room closed after 15 minutes without the next step.',
+  conduct: 'A harmful message was held. Live practice is paused for one hour and a review record was created. Any base points earned are kept.',
   safety: 'The practice ended because of a safety concern. Support is here if you need it.',
   partner_safety: 'The practice ended for safety reasons. Nothing you did caused this.',
   error: 'Something went wrong on our side while saving the round, so the practice ended. Rounds already saved are kept.',

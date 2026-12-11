@@ -266,7 +266,7 @@ export function SafetyCheck(props: { ai: boolean; busy: boolean; onAgree: () => 
       {props.ai && (
         <p className="safety-ai">
           <Icon name="spark" />
-          <span>Claude checks each message before it’s delivered and writes the hints. Messages aren’t stored.</span>
+          <span>Claude checks each message before it’s delivered and writes the hints. Reports can retain recent delivered messages for review.</span>
         </p>
       )}
 

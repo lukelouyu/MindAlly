@@ -35,10 +35,11 @@ export function createMindAllyServer(
   db: Db,
   options: {
     ai?: PracticeAI; roundMs?: number; idleMs?: number; limits?: SessionLimits; demo?: boolean;
+    pilot?: ReadonlySet<string>;
     moderators?: ApiOptions['moderators']; admins?: ApiOptions['admins'];
   } = {},
 ) {
-  const server = createServer(createApp(db, { demo: options.demo, limits: options.limits, moderators: options.moderators, admins: options.admins }));
+  const server = createServer(createApp(db, { demo: options.demo, pilot: options.pilot, limits: options.limits, moderators: options.moderators, admins: options.admins }));
   const io = attachPractice(server, db, options);
   return { server, io };
 }
@@ -48,7 +49,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const db = openDb(config.dbPath);
   const ai = config.practiceAI ? createPracticeAI(config.practiceAI) : undefined;
   const limits = config.sessionLimitsOff ? NO_SESSION_LIMITS : SESSION_LIMITS;
-  const { server } = createMindAllyServer(db, { ai, roundMs: config.practiceRoundMs, demo: config.demo, limits, moderators: config.moderators, admins: config.admins });
+  const pilot = config.demo ? undefined : new Set((process.env.MINDALLY_PILOT_USER_IDS ?? '').split(',').map((id) => id.trim()).filter(Boolean));
+  const { server } = createMindAllyServer(db, { ai, pilot, roundMs: config.practiceRoundMs, demo: config.demo, limits, moderators: config.moderators, admins: config.admins });
   startReportRetention(db); // deletes expired report transcripts now, then every hour (README: Reports and moderation)
   server.listen(config.port, () => {
     console.log(`MindAlly server on http://localhost:${config.port}  (database: ${config.dbPath})`);

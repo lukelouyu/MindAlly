@@ -10,7 +10,7 @@
  * in try/catch and we fall back to keeping the token in memory for this visit only.
  */
 import type {
-  ApiError, CheckInOutcome, HomeContent, IdentityResponse, Me, PendingStep, PendingStepResponse, RealWorldAction,
+  AboutContent, PracticeMeasurement, LearningProgress, LearningStatus, ApiError, CheckInOutcome, HomeContent, IdentityResponse, Me, PendingStep, PendingStepResponse, RealWorldAction,
   StrategiesContent, SupportDirectory,
 } from '../../server/src/protocol.ts';
 import type { RegisterRequest, UpdateAccountRequest } from '../../server/src/protocol.ts';
@@ -168,6 +168,10 @@ export async function loadStrategies(): Promise<StrategiesContent> {
 }
 
 /** Words in Home's green header (greeting lines, profile note), from the server's database. */
+export function loadAboutContent(): Promise<AboutContent> {
+  return request('/api/about');
+}
+
 export async function loadHomeContent(): Promise<HomeContent> {
   const content = await request<HomeContent>('/api/home');
   if (typeof content.greetings?.morning !== 'string' || typeof content.profileNote !== 'string') {
@@ -254,4 +258,43 @@ export async function signOut(): Promise<Me> {
 /** Swaps the alias for another generated one. Practice partners see the new one from the next session. */
 export async function newAlias(): Promise<Me> {
   return asMe(await request<Me>('/api/me/alias', authed({ method: 'POST', body: '{}' })));
+}
+export function loadLearning(): Promise<LearningStatus> {
+  return request('/api/learning', authed());
+}
+
+export function saveLesson(lesson: number, answer: number): Promise<LearningProgress> {
+  return request('/api/learning/lesson', authed({ method: 'POST', body: JSON.stringify({ lesson, answer }) }));
+}
+
+export function saveAssessment(answers: number[], agreed: boolean): Promise<LearningProgress> {
+  return request('/api/learning/assessment', authed({ method: 'POST', body: JSON.stringify({ answers, agreed }) }));
+}
+export function loadMeasurement(): Promise<PracticeMeasurement> {
+  return request('/api/measurement', authed());
+}
+
+export function saveMeasurement(phase: 'before' | 'after', answers: number[]): Promise<PracticeMeasurement> {
+  return request('/api/measurement', authed({ method: 'POST', body: JSON.stringify({ phase, answers }) }));
+}
+
+interface AppealStatus {
+  available: boolean;
+  status: 'open' | 'reviewed' | null;
+}
+export function conductAppealStatus(): Promise<AppealStatus> {
+  return request('/api/conduct-appeal', authed());
+}
+export function submitConductAppeal(): Promise<AppealStatus> {
+  return request('/api/conduct-appeal', authed({ method: 'POST' }));
+}
+
+interface PracticeBlockList {
+  blocks: { id: string; alias: string }[];
+}
+export function loadPracticeBlocks(): Promise<PracticeBlockList> {
+  return request('/api/practice-blocks', authed());
+}
+export function removePracticeBlock(id: string): Promise<PracticeBlockList> {
+  return request(`/api/practice-blocks/${encodeURIComponent(id)}`, authed({ method: 'DELETE' }));
 }
