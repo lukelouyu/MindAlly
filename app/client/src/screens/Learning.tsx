@@ -59,7 +59,7 @@ export function Learning({ meState }: { meState: MeState }) {
   }
 
   const current = lesson === null ? null : data?.lessons[lesson];
-  const canPractice = data && (!data.pilotRequired || (data.passed && data.approved));
+  const canPractice = data && (!data.pilotRequired || data.passed);
   return (
     <div className="screen">
       <div className="view">
@@ -122,8 +122,8 @@ export function Learning({ meState }: { meState: MeState }) {
                   </section>
                   <MeasurementCard />
                   {data.passed && <p>Foundational learning completed.</p>}
-                  {data.pilotRequired && (!data.passed || !data.approved) && (
-                    <p>Live practice requires a passing assessment and approval from your pilot organiser.</p>
+                  {data.pilotRequired && !data.passed && (
+                    <p>Live practice opens once you pass the assessment.</p>
                   )}
                   {canPractice && <a className="btn primary" href="#/practice">Go to live practice</a>}
                 </>

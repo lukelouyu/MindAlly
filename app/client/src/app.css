@@ -672,3 +672,58 @@ h1.home-hello { margin: 0; padding-top: 0; font-size: 40px; }
 .dial-face:focus-visible,
 .composer textarea:focus-visible,
 .fb:focus-visible { outline: 3px solid #184f3c; outline-offset: -3px; }
+
+/* ---------- Live practice gate (Practice.tsx, PracticeGate) ----------
+   Three steps to live practice: done (green check), next (highlighted card) and to come (muted).
+   Cards slide in one after another; the next step gently breathes so the eye finds it. */
+.gate { display: flex; flex-direction: column; gap: 14px; padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+.gate-hero { text-align: center; padding: 10px 6px 2px; }
+.gate-badge {
+  width: 64px; height: 64px; margin: 0 auto 10px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--sage); color: var(--green); animation: gate-pop .5s cubic-bezier(.34, 1.56, .64, 1) both;
+}
+.gate-badge svg { width: 28px; height: 28px; }
+.gate-hero h2 { margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -.3px; }
+.gate-hero p { margin: 6px 0 0; font-size: 15px; line-height: 1.45; color: var(--muted); }
+
+.gate-steps { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 10px; }
+.gate-step {
+  display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 16px;
+  background: #fff; border: 1.5px solid var(--sage-2);
+  animation: gate-in .45s cubic-bezier(.22, 1, .36, 1) both;
+  transition: border-color .2s, box-shadow .2s, transform .2s;
+}
+.gate-dot {
+  flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
+  font-weight: 800; font-size: 15px; background: var(--sage); color: var(--green);
+}
+.gate-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.gate-text b { font-size: 16px; }
+.gate-text small { font-size: 13px; color: var(--muted); }
+.gate-state { flex: none; font-size: 12px; font-weight: 800; letter-spacing: .6px; text-transform: uppercase; color: var(--muted); }
+.gate-step.done .gate-dot { background: var(--green); }
+.gate-step.done .gate-state { color: var(--green); }
+.gate-step.now { border-color: var(--green); box-shadow: 0 6px 18px rgba(18, 56, 44, .1); }
+.gate-step.now .gate-dot { background: var(--green); color: #fff; animation: gate-breathe 2s ease-in-out infinite; }
+.gate-step.now .gate-state { color: var(--green); }
+.gate-step.todo { background: transparent; opacity: .7; }
+.gate-steps.is-loading .gate-step { opacity: .45; }
+.gate-bar { display: block; height: 6px; margin-top: 8px; border-radius: 99px; background: var(--sage); overflow: hidden; }
+.gate-bar span { display: block; height: 100%; border-radius: inherit; background: var(--green); transition: width .6s cubic-bezier(.22, 1, .36, 1); }
+
+.gate-cta { margin-top: 4px; }
+.gate-cta svg { transition: transform .15s ease; }
+.gate-cta:disabled { opacity: .6; cursor: default; }
+.gate-wait { display: flex; gap: 10px; align-items: center; background: var(--sage); border-radius: 14px; padding: 14px 16px; font-size: 14px; font-weight: 600; line-height: 1.4; }
+.gate-wait svg { flex: none; }
+.gate-help { margin-top: auto; font-size: 16px; border-top: 1px solid var(--sage-2) !important; border-bottom: 0 !important; }
+@media (hover: hover) {
+  .gate-step.now:hover { transform: translateY(-1px); }
+  .gate-cta:hover:not(:disabled) svg { transform: translateX(3px); }
+}
+@keyframes gate-in { from { opacity: 0; transform: translateY(10px); } }
+@keyframes gate-pop { from { opacity: 0; transform: scale(.6); } }
+@keyframes gate-breathe { 50% { box-shadow: 0 0 0 6px rgba(19, 74, 58, .12); } }
+@media (prefers-reduced-motion: reduce) {
+  .gate-badge, .gate-step, .gate-step.now .gate-dot { animation: none; }
+}

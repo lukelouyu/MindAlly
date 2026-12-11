@@ -10,7 +10,8 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { io } from 'socket.io-client';
-import type { PracticeState, SessionAllowance } from '../../../server/src/protocol.ts';
+import type { LearningStatus, PracticeState, SessionAllowance } from '../../../server/src/protocol.ts';
+import { Icon } from '../icons.tsx';
 import type { MeState } from '../App.tsx';
 import { loadLearning, readToken } from '../api.ts';
 import { BottomLinks, Toast, TopBar, type ToastMessage } from '../components.tsx';
@@ -48,29 +49,100 @@ export function Practice({ meState, onRoundSaved }: { meState: MeState; onRoundS
 }
 
 function PracticeEntry(props: Parameters<typeof PracticeRoom>[0]) {
-  const [access, setAccess] = useState<{ allowed: boolean; message: string } | null>(null);
+  const [status, setStatus] = useState<LearningStatus | null>(null);
+  const [error, setError] = useState('');
   useEffect(() => {
     let current = true;
-    loadLearning().then((status) => {
-      if (current) setAccess({
-        allowed: !status.pilotRequired || (status.passed && status.approved),
-        message: status.passed ? 'Live practice is limited to participants approved by the pilot organiser.'
-          : 'Complete foundational learning and the assessment to prepare for live practice.',
-      });
-    }).catch((error: Error) => {
-      if (current) setAccess({ allowed: false, message: error.message });
-    });
-    return () => { current = false; };
+    loadLearning()
+      .then((s) => current && setStatus(s))
+      .catch((e: Error) => current && setError(e.message));
+    return () => {
+      current = false;
+    };
   }, []);
-  if (access?.allowed) return <PracticeRoom {...props} />;
+  const allowed = status && (!status.pilotRequired || status.passed);
+  if (allowed) return <PracticeRoom {...props} />;
+  return <PracticeGate status={status} error={error} />;
+}
+
+/*
+ * Shown until a learner may join live practice: two steps (lessons, then the assessment),
+ * each marked done, current or still to come, and one button for whatever comes next.
+ * Find Support stays reachable at the bottom, styled as a row rather than a bare link.
+ */
+function PracticeGate({ status, error }: { status: LearningStatus | null; error: string }) {
+  const total = status?.lessons.length ?? 0;
+  const done = status?.completed.length ?? 0;
+  const lessonsDone = total > 0 && done >= total;
+  const passed = !!status?.passed;
+  // Which step is current: 0 lessons, 1 assessment, 2 both done.
+  const current = !lessonsDone ? 0 : !passed ? 1 : 2;
+  const steps = [
+    {
+      title: 'Lessons',
+      detail: total ? `${done} of ${total} done` : 'Short lessons with examples',
+      progress: total ? done / total : 0,
+    },
+    {
+      title: 'Assessment',
+      detail: passed ? `Passed${status?.score != null ? ` · ${status.score}%` : ''}` : 'A short check of what you learned',
+    },
+  ];
+  const cta = ['Continue lessons', 'Take the assessment', null][current];
+  const ctaLabel = current === 0 && done === 0 ? 'Start learning' : cta;
+
   return (
     <div className="screen">
       <div className="view">
         <TopBar title="Live practice" onBack={() => navigate('home')} />
-        <main className="body learning">
-          <p role="status">{access?.message ?? 'Checking practice access…'}</p>
-          <a className="btn primary" href="#/learn">Foundational learning</a>
-          <a href="#/support">Find Support</a>
+        <main className="body gate">
+          <section className="gate-hero">
+            <span className="gate-badge" aria-hidden="true">
+              <Icon name="lock" />
+            </span>
+            <h2>Get ready to practise</h2>
+            <p>{status ? 'Two steps before you join a live round with another learner.' : error || 'Checking your progress…'}</p>
+          </section>
+
+          <ol className={`gate-steps${status ? '' : ' is-loading'}`} aria-busy={!status}>
+            {steps.map((step, i) => {
+              const state = !status ? 'todo' : i < current ? 'done' : i === current ? 'now' : 'todo';
+              return (
+                <li key={step.title} className={`gate-step ${state}`} style={{ animationDelay: `${i * 80}ms` }}>
+                  <span className="gate-dot" aria-hidden="true">
+                    {state === 'done' ? <Icon name="check" /> : i + 1}
+                  </span>
+                  <div className="gate-text">
+                    <b>{step.title}</b>
+                    <small>{step.detail}</small>
+                    {i === 0 && state === 'now' && total > 0 && (
+                      <span className="gate-bar" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={done}>
+                        <span style={{ width: `${(step.progress ?? 0) * 100}%` }} />
+                      </span>
+                    )}
+                  </div>
+                  <span className="gate-state">{state === 'done' ? 'Done' : state === 'now' ? 'Next' : ''}</span>
+                </li>
+              );
+            })}
+          </ol>
+
+          {ctaLabel ? (
+            <button className="btn primary gate-cta" onClick={() => navigate('learn')} disabled={!status}>
+              {ctaLabel} <Icon name="next" />
+            </button>
+          ) : (
+            <div className="gate-wait" role="status">
+              <Icon name="check" /> You're all set. Opening live practice…
+            </div>
+          )}
+
+          <button className="navrow gate-help" onClick={() => navigate('support')}>
+            <span className="ic">
+              <Icon name="buoy" />
+            </span>
+            Need to talk to someone now?<span className="chev">›</span>
+          </button>
         </main>
       </div>
     </div>

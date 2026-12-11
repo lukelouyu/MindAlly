@@ -37,6 +37,6 @@ export function practiceEligibility(db: Db, userId: string, pilot?: ReadonlySet<
   if (pilot === undefined) return null;
   const progress = learningProgress(db, userId, pilot);
   if (!progress.passed) return 'Finish foundational learning and pass the knowledge assessment before live practice.';
-  if (!progress.approved) return 'Live practice is limited to participants approved by the pilot organiser.';
+  // Clearing the lessons and the assessment is enough; organiser approval is not required (11 Dec).
   return null;
 }

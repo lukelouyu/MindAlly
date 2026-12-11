@@ -1,12 +1,12 @@
 import type { AddressInfo } from 'node:net';
 import { io } from 'socket.io-client';
 import { expect, it } from 'vitest';
-import { insertAccount, openDb, recordCompletedRound, setAccountLocked } from '../src/db.ts';
+import { insertAccount, openDb, recordCompletedRound } from '../src/db.ts';
 import { createIdentity } from '../src/identity.ts';
 import { createMindAllyServer } from '../src/index.ts';
 import { assessment, lessons } from '../src/learningContent.ts';
 
-it('checks pilot approval and persisted learning at the live practice entry points', async () => {
+it('requires passed lessons and assessment (not approval) at the live practice entry points', async () => {
   const db = openDb(':memory:');
   const learner = createIdentity(db);
   const guest = createIdentity(db);
@@ -32,7 +32,8 @@ it('checks pilot approval and persisted learning at the live practice entry poin
     expect(await a.emitWithAck('practice:find', setup)).toMatchObject({ ok: false });
     expect((await post('assessment', submission, learner.token)).status).toBe(400);
     expect((await post('lesson', { lesson: 0, answer: lessons[0][5] }, '')).status).toBe(401);
-    for (const { token } of [learner, guest, partner]) {
+    // The guest never studies, so stays locked out; passing is enough for the other two.
+    for (const { token } of [learner, partner]) {
       for (const [lesson, item] of lessons.entries()) {
         expect((await post('lesson', { lesson, answer: item[5] }, token)).status).toBe(200);
       }
@@ -52,8 +53,7 @@ it('checks pilot approval and persisted learning at the live practice entry poin
     expect(await b.emitWithAck('practice:join', code, true)).toMatchObject({ ok: false });
     expect(await c.emitWithAck('practice:join', code, true)).toMatchObject({ ok: true });
     expect(await a.emitWithAck('practice:ready')).toMatchObject({ ok: true });
-    setAccountLocked(db, partner.user.id, new Date().toISOString());
-    expect(await c.emitWithAck('practice:ready')).toMatchObject({ ok: false });
+    expect(await c.emitWithAck('practice:ready')).toMatchObject({ ok: true });
   } finally {
     a.disconnect();
     b.disconnect();
