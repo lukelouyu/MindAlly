@@ -2,6 +2,8 @@
 
 **Practise how to be there for a friend.**
 
+🏆 **1st Runner-Up, Mental Health track: Youth Impact Hack Social Hackathon 2026**, organised by The Youth Side.
+
 MindAlly is a mobile web app by **Team Minders** (Youth Impact Hack 2026, Mental Health track). Young people in
 Singapore rehearse supporting a friend through short, fictional role-play chats with another learner, then find
 the right professional help when a friend needs more.
