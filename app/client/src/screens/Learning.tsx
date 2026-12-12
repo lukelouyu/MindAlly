@@ -1,3 +1,7 @@
+/*
+ * Foundational learning: five lessons, each with one question, then the knowledge check
+ * (pass mark 4 of 5) that opens live practice. Answers are marked on the server.
+ */
 import { useEffect, useState } from 'react';
 import type { LearningStatus } from '../../../server/src/protocol.ts';
 import type { MeState } from '../App.tsx';
@@ -6,6 +10,7 @@ import { TopBar } from '../components.tsx';
 import { MeasurementCard } from './MeasurementCard.tsx';
 import { navigate } from '../router.ts';
 
+/** Foundational learning: the five lessons, the knowledge check and the learner's progress. */
 export function Learning({ meState }: { meState: MeState }) {
   const [data, setData] = useState<LearningStatus | null>(null);
   const [lesson, setLesson] = useState<number | null>(null);

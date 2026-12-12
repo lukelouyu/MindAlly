@@ -1,0 +1,93 @@
+@startuml ServerClassDiagram
+!include style.puml
+!pragma layout smetana
+title Server modules (TypeScript modules shown as classes)
+
+class "index.ts" as Index <<module>> {
+  +createApp(db, options): Express
+  +createMindAllyServer(db, options): Server
+}
+class "routes.ts" as Routes <<module>> {
+  +apiRouter(db, options): Router
+}
+class "accountAdmin.ts" as Admin <<module>> {
+  +ADMIN_HEADER
+  +accountAdminRouter(db, options): Router
+}
+class "practice.ts" as Practice <<module>> {
+  +attachPractice(server, db, options): void
+  -broadcast(room)
+  -setPhase(room, phase)
+  -startTimer(room)
+  -pause(room, sender)
+  -finish(room, reason)
+}
+class "learning.ts" as Learning <<module>> {
+  +learningProgress(db, userId)
+  +completeLesson(db, userId, index, answer): boolean
+  +assessLearning(db, userId, answers, agreed): number | null
+  +practiceEligibility(db, userId, pilot): string | null
+}
+class "identity.ts" as Identity <<module>> {
+  +generateAlias(): string
+  +hashToken(token): string
+  +createIdentity(db)
+  +findUserByToken(db, token): UserRow
+}
+class "account.ts" as Account <<module>> {
+  +hashPassword(password)
+  +dummyPasswordHash()
+  SignInThrottle
+}
+class "practiceSafety.ts" as Safety <<module>> {
+  +reviewPracticeText(text, role)
+  +reviewedHint(role, messages, support)
+}
+class "unsafePhrases.ts" as Phrases <<module>> {
+  +parsePhraseFile(markdown): PhraseGroup[]
+  +matchUnsafePhrase(text, role): PhraseMatch
+}
+class "practiceAI.ts" as AI <<module>> {
+  +createPracticeAI(settings): PracticeAI
+}
+class "supportHints.ts" as SupportHints <<module>> {
+  +supportFor(text, directory): SupportPick
+}
+class "moderation.ts" as Moderation <<module>> {
+  +findModerator(moderators, key)
+  +startReportRetention(db, options)
+}
+class "db.ts" as Db <<module>> {
+  +openDb(file): Db
+  +sessionUsage(db, userId): SessionUsage
+  +startPracticeSession(...)
+  +recordCompletedRound(...)
+  +insertReport(db, report): number
+}
+class "protocol.ts" as Protocol <<module>> {
+  PracticeState
+  PracticeClientEvents
+  PracticeServerEvents
+  BASE_POINTS
+}
+
+Index --> Routes
+Index --> Admin
+Index --> Practice
+Routes --> Learning
+Routes --> Identity
+Routes --> Account
+Routes --> Moderation
+Practice --> Safety
+Practice --> AI
+Practice --> SupportHints
+Practice --> Learning
+Safety --> Phrases
+Routes --> Db
+Admin --> Db
+Practice --> Db
+Learning --> Db
+Identity --> Db
+Practice ..> Protocol
+Routes ..> Protocol
+@enduml

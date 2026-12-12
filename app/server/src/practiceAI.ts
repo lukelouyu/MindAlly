@@ -1,3 +1,8 @@
+/*
+ * Optional Claude client for practice: a safety check on each candidate message and AI Hints.
+ * Both use structured JSON output and a 5-second timeout. Callers fall back to local rules and
+ * reviewed hints when this fails, so practice never depends on the provider.
+ */
 import type { PracticeHint, PracticeMessage, PracticeRole, SafetyCategory } from './protocol.ts';
 import { checkPracticeText, sameLine, SCENARIO } from './practiceSafety.ts';
 import type { SupportPick } from './supportHints.ts';
@@ -110,4 +115,5 @@ export function createPracticeAI(settings: { apiKey: string; model: string }, re
   };
 }
 
+/** The Claude client used for the safety check and hints. */
 export type PracticeAI = ReturnType<typeof createPracticeAI>;

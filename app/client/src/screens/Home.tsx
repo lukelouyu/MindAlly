@@ -33,6 +33,11 @@ function partOfDay(hour = new Date().getHours()): keyof HomeContent['greetings']
   return 'night';
 }
 
+/**
+ * The Home screen: living green header, points, feature links, strategies and the check-in card.
+ *
+ * @param onRefresh Reloads the learner's numbers; used by pull to refresh.
+ */
 export function Home({ meState, onRefresh }: { meState: MeState; onRefresh: () => Promise<void> }) {
   const [sheet, setSheet] = useState<OpenSheet>(null);
   const [copy, setCopy] = useState<HomeContent | null>(null);

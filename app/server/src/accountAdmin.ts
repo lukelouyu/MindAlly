@@ -35,6 +35,7 @@ import { hashToken, newToken } from './identity.ts';
 import { findModerator } from './moderation.ts';
 import type { AdminAccount, ApiError, TemporaryPasswordResponse, UpdateAccountRequest } from './protocol.ts';
 
+/** HTTP header that carries an admin key. */
 export const ADMIN_HEADER = 'x-admin-key';
 
 /** Letters and digits that can't be confused when read aloud or copied (no 0/o, 1/l/i). */
@@ -70,6 +71,13 @@ function requireAdmin(admins: readonly Moderator[]) {
   };
 }
 
+/**
+ * Builds the `/api/admin` router for the account tracker.
+ *
+ * Every route needs a valid `X-Admin-Key`; the router answers 404 when no admins are configured.
+ *
+ * @param options Configured admins, the pilot set, and a clock for tests.
+ */
 export function accountAdminRouter(db: Db, options: { admins?: readonly Moderator[]; pilot?: ReadonlySet<string>; now?: () => number } = {}): express.Router {
   const router = express.Router();
   const now = options.now ?? Date.now;

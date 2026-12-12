@@ -17,7 +17,7 @@ You first complete five short lessons and a knowledge check. You can then pair w
 <!-- TEAM: All members maintain installation and startup instructions. -->
 ## Quick Start
 
-This guide describes MindAlly v0.2, the version on the `main` branch of the
+This guide describes [MindAlly v0.1](https://github.com/lukelouyu/MindAlly/releases/tag/v0.1), the first release of the
 [MindAlly repository](https://github.com/lukelouyu/MindAlly) on 12 December 2026.
 
 **If someone has already started MindAlly for you** (for example, at a workshop), open the address they give you, such as `http://192.168.1.71:5173`, on your phone and skip to step 6.
@@ -80,7 +80,7 @@ Home is the first screen. From top to bottom it shows:
 | Let's practise | Opens [live practice](#practising-live-with-another-learner-lets-practise). |
 | About MindAlly | A short guide to how MindAlly works and who is behind it. |
 | Find Support | Opens the [support directory](#finding-professional-support-find-support). |
-| Community forum | A preview of a later feature. It shows **Later** and does nothing yet. |
+| Community forum | A preview of a later feature, marked **Later**. Tapping it opens a short note about what is planned. |
 | Mindfulness & coping strategies | [Short exercises](#trying-a-coping-strategy) grouped by topic. |
 | Check-in card | Appears a week after you choose a [real-world step](#choosing-a-real-world-step). |
 
@@ -107,7 +107,7 @@ The whole course takes about 5 to 10 minutes. The lesson content is draft materi
 
 ### Trying solo practice
 
-Before live practice, you can try three untimed, fictional scenarios on your own: **Exam stress**, **Feeling left out** and one more. Each shows a situation and two possible replies. Choose one to see which is more helpful and a question to reflect on. Nothing is shared with anyone.
+Before live practice, you can try three untimed, fictional scenarios on your own: **Exam stress**, **Feeling left out** and **Asking for space**. Each shows a situation and two possible replies. Choose one to see which is more helpful and a question to reflect on. Nothing is shared with anyone.
 
 ### Practising live with another learner: `Let's practise`
 
@@ -274,12 +274,12 @@ Each bar has its own countdown, such as `Resets: 4 hours 12 minutes left`. That 
 
 An account is optional. It keeps your points, rounds and streak if you change device or clear your browser.
 
-**To create one:** in Settings (or on Home's **Keep your progress** card), tap **Create account**.
+**To create one:** open Settings and tap **Create account**.
 
 | Field | Rules |
 | --- | --- |
 | Username | 3 to 20 letters, numbers or `_`, starting with a letter. Make one up; do not use your real name. Letter case is ignored. |
-| Password | At least the length the form shows, and not containing your username. Tap **Show** to check what you typed. |
+| Password | 8 to 128 characters, not containing your username. Tap **Show** to check what you typed. |
 | School level | Optional: Secondary, JC / MI, Poly / ITE, University or Working adult. It presets Find Support's **I am a…** filter. |
 
 Your existing progress moves into the account unchanged.

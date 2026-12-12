@@ -18,6 +18,11 @@ const RETRACT_MS = 800; // green slides up into the dome
 const FADE_MS = 240; // splash fades over the real header
 const DOME_DEPTH = 34; // px; the curve depth of .home-head-bg in app.css
 
+/**
+ * Opening animation: draws the logo, then shrinks into Home's green header.
+ *
+ * @param onDone Called once the animation has finished or been skipped.
+ */
 export function Splash({ onDone }: { onDone: () => void }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const bgRef = useRef<HTMLDivElement>(null);

@@ -21,6 +21,7 @@ const roundSeconds = Number(process.env.ROUND_SECONDS);
 // and the demo honour it, so a production server can never run without the reward limits.
 const limitsOffRequested = process.env.SESSION_LIMITS?.trim().toLowerCase() === 'off';
 
+/** Server settings read once from the environment at startup. */
 export const config = {
   isDev,
   port: isDev ? 8787 : Number(process.env.PORT ?? 8787),

@@ -7,12 +7,14 @@ import { readFileSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { PracticeRole, SafetyCategory } from './protocol.ts';
 
+/** The editable Markdown list of unsafe phrases. */
 export const PHRASE_FILE = fileURLToPath(new URL('../safety/unsafe-phrases.md', import.meta.url));
 
 const ACTIONS = ['end', 'pause', 'warning', 'cue'] as const;
 const WHO = ['anyone', 'listener', 'talker'] as const;
 type Action = (typeof ACTIONS)[number];
 
+/** One `##` section of the phrase file: its action, who it applies to, its note and phrases. */
 export interface PhraseGroup {
   title: string;
   action: Action;
@@ -22,6 +24,7 @@ export interface PhraseGroup {
   phrases: string[];
 }
 
+/** What a matched phrase means for a message: its action and the note the sender sees. */
 export interface PhraseMatch {
   category: Action;
   note?: string;
@@ -61,8 +64,16 @@ export function normalisePhrase(text: string): string {
   return ` ${words} `;
 }
 
+/** Thrown when the phrase file is malformed; the message names the line. */
 export class PhraseFileError extends Error {}
 
+/**
+ * Parses the unsafe-phrase Markdown file into groups.
+ *
+ * @param markdown The file's text.
+ * @returns One group per `##` section, with normalised phrases.
+ * @throws PhraseFileError If a section lacks an action or has an unknown setting.
+ */
 export function parsePhraseFile(markdown: string): PhraseGroup[] {
   const groups: PhraseGroup[] = [];
   let current: { title: string; line: number; action?: string; who?: string; note?: string; phrases: string[] } | null = null;

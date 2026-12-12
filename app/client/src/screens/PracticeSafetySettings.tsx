@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { conductAppealStatus, loadPracticeBlocks, removePracticeBlock, submitConductAppeal } from '../api.ts';
 
+/** Settings section: blocked partners and the conduct-hold review request. */
 export function PracticeSafetySettings() {
   const [appeal, setAppeal] = useState<Awaited<ReturnType<typeof conductAppealStatus>> | null>(null);
   const [blocks, setBlocks] = useState<Awaited<ReturnType<typeof loadPracticeBlocks>>['blocks'] | null>(null);

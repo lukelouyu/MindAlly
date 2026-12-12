@@ -1,0 +1,24 @@
+@startuml SessionStateDiagram
+!include style.puml
+!pragma layout smetana
+title Practice session state machine (server-authoritative)
+
+[*] --> waiting : find / create / join\n(after safety check and gates)
+waiting --> preview : partner joins
+preview --> chat1 : both Ready\n(+60 base points each)
+state "chat (Round 1)" as chat1
+state "chat (Round 2)" as chat2
+chat1 --> swap : timer ends\n(round saved)
+swap --> chat2 : both Ready
+chat2 --> debrief : timer ends\n(round saved)
+chat1 --> paused : pause verdict
+chat2 --> paused : pause verdict
+paused --> chat1 : both continue
+paused --> chat2 : both continue
+waiting --> ended : cancel / idle 15 min
+preview --> ended : Decline / disconnect
+chat1 --> ended : Decline / end verdict / disconnect
+chat2 --> ended : Decline / end verdict / disconnect
+debrief --> [*] : ratings sent
+ended --> [*]
+@enduml

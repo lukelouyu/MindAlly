@@ -52,6 +52,8 @@ MindAlly was built by Team Minders for Youth Impact Hack 2026 (Mental Health tra
 
 ## Setting up and getting started
 
+The latest release is [MindAlly v0.1](https://github.com/lukelouyu/MindAlly/releases/tag/v0.1) (tag `v0.1`). To inspect or reproduce the released code, check out that tag; `main` may contain later changes.
+
 Install **Node.js 24** or newer (`node -v` to check) and clone the repository. All commands below run from `MindAlly/app` in PowerShell, macOS Terminal or a Linux shell. The first install needs internet access.
 
 | Purpose | Command |
@@ -124,6 +126,13 @@ flowchart LR
   AI -. "optional" .-> CLAUDE(["Claude Messages API"])
 ```
 
+
+![MindAlly architecture](images/ArchitectureDiagram.png)
+
+[PlantUML source](diagrams/ArchitectureDiagram.puml)
+
+The Mermaid diagram above is a quick view that GitHub draws directly; the PlantUML version is the maintained source. All diagrams are listed in the [diagram index](diagrams/README.md).
+
 The **server is authoritative**: it owns every room, timer, phase and point. Clients send intentions (`practice:send`, `practice:ready`) and render the `practice:state` the server broadcasts back. A client can therefore never skip the safety check, extend its own timer or award itself points.
 
 | Component | Main files | Responsibility |
@@ -153,6 +162,11 @@ Recoverable failures are shown on the screen with a retry, and never stop the se
 
 Styles live in `prototype.css` (copied from the pitch prototype so the app matches the slides) and `app.css` (app layout and additions). There is no CSS framework. Icons are fixed SVG strings in `icons.tsx`. `api.ts` stores the device token in `localStorage` under `mindally.token`, or `mindally.token.<slot>` when the page has `?slot=` (used by the [simulator](#two-learner-simulator)).
 
+
+![Client components](images/ClientClassDiagram.png)
+
+[PlantUML source](diagrams/ClientClassDiagram.puml)
+
 The moderator console (`moderator.html`, `src/moderator/`) and account tracker (`admin.html`, `src/admin/`) are separate Vite entry points, so the learner bundle contains none of their code.
 
 ### Realtime practice component
@@ -170,6 +184,11 @@ The moderator console (`moderator.html`, `src/moderator/`) and account tracker (
 | `practice:decline` | End the practice for both |
 | `practice:rate` | Debrief stars for the partner |
 | `practice:report`, `practice:block-partner` | Report with transcript; block this partner |
+
+
+![Practice room model](images/PracticeRoomClassDiagram.png)
+
+[PlantUML source](diagrams/PracticeRoomClassDiagram.puml)
 
 The server answers each event with an acknowledgement (`{ ok, error? }`) and broadcasts `practice:state` to both seats after every change. `practice:settings` tells the client whether AI is on.
 
@@ -223,6 +242,11 @@ Chat text is never written to disk, except the last 20 messages of a reported pr
 | `practiceAI.ts` | `createPracticeAI`: the Claude check (`allow`, `personal_info`, `cue`, `warning`, `pause`, `end`) and hint generation, with a 5-second timeout and structured JSON output |
 | `supportHints.ts` | Detects support questions and picks up to two Find Support entries that fit what was said |
 
+
+![Server modules](images/ServerClassDiagram.png)
+
+[PlantUML source](diagrams/ServerClassDiagram.puml)
+
 ### Shared protocol
 
 `server/src/protocol.ts` defines every type that crosses the wire: `Me`, `SessionAllowance`, `PracticeState`, `PracticePhase`, `LearningStatus`, request bodies and the Socket.IO event maps. Both workspaces import it, so a renamed field breaks the type-check on both sides instead of failing at runtime.
@@ -250,6 +274,11 @@ Chat text is never written to disk, except the last 20 messages of a reported pr
 **Anonymous identity.** On first load, the client calls `POST /api/identity`. `createIdentity` generates a 32-byte random token and an alias from fixed word lists (`generateAlias`, for example "Warm Koala"), and stores only the token's **SHA-256 hash**. A database leak therefore exposes no usable tokens. `POST /api/me/alias` picks another generated alias; aliases are never typed, so a real name cannot reach a chat this way.
 
 **Optional accounts** (`account.ts`, migration 9). `POST /api/account` links a username and password to the device's existing identity, so points carry over without copying. Passwords are hashed with **scrypt** (`N = 2^15`) and a random salt. Sign-in issues a new device token, stored hashed in `device_tokens`; `findUserByToken` accepts either table.
+
+
+![Signing in](images/SignInSequence.png)
+
+[PlantUML source](diagrams/SignInSequence.puml)
 
 Design decisions:
 - *No email, no real name.* Many learners are under 18 and the PDPA applies. The cost is no self-service password reset; admins can set a temporary password instead.
@@ -286,6 +315,15 @@ stateDiagram-v2
   ended --> [*]
 ```
 
+
+![Session state machine](images/SessionStateDiagram.png)
+
+[PlantUML source](diagrams/SessionStateDiagram.puml)
+
+![Starting a Friend Mode practice](images/StartPracticeSequence.png)
+
+[PlantUML source](diagrams/StartPracticeSequence.puml)
+
 `PracticePhase` on the wire is `waiting | preview | chat | swap | paused | ended`; the round number separates Round 1 from Round 2.
 
 - **Random Mode** pairs two searching learners only when their round lengths match (5–10 whole minutes, `MIN_MINUTES`/`MAX_MINUTES`), and never two learners who have blocked each other.
@@ -316,6 +354,11 @@ sequenceDiagram
   end
 ```
 
+
+![Sending a message](images/SendMessageSequence.png)
+
+[PlantUML source](diagrams/SendMessageSequence.puml)
+
 1. **Local rules** run first, always, and instantly: contact details, swearing, first-person risk statements and the Markdown phrase list. A rule hit never reaches Claude, so personal details are not sent to the provider.
 2. **Claude check** runs only if rules pass and AI is configured.
 3. **Pause** freezes the timer for both and holds the message; only the sender sees the private prompt. Both must `practice:acknowledge` to resume.
@@ -333,6 +376,11 @@ The approach follows the Human-AI Collaboration for Empathy research: **coach on
 - accept a request for space without pressing to talk;
 - give one small idea only when asked for advice;
 - name only the provided support entries, never another service, number or link.
+
+
+![Asking for an AI Hint](images/AiHintSequence.png)
+
+[PlantUML source](diagrams/AiHintSequence.puml)
 
 If Claude is off, times out or refuses, `reviewedHint` picks a reviewed line by cues in the latest message (space, advice, exam worry, support). The hint card shows which source was used.
 
@@ -392,7 +440,9 @@ The icon master is `client/public/icon.svg`. PNGs (180, 192, 512, maskable 512) 
 
 ### Documentation
 
-- `docs/UserGuide.md` and `docs/DeveloperGuide.md`: these guides. Diagrams are [Mermaid](https://mermaid.js.org) code blocks, which GitHub renders directly; edit them as text.
+- `docs/UserGuide.md` and `docs/DeveloperGuide.md`: these guides.
+- `docs/diagrams/*.puml`: PlantUML sources (architecture, class, state and sequence diagrams), rendered to `docs/images/*.png`. See the [diagram index](diagrams/README.md) for how to render them. A few quick views are also Mermaid code blocks, which GitHub draws directly.
+- **Code comments:** every exported function, type and constant has a TSDoc comment (`/** … */` with `@param`, `@returns`, `@throws` where useful), TypeScript's equivalent of JavaDoc. Each source file starts with a header comment saying what it is for.
 - `app/README.md`: run instructions and operator procedures. `app/docs/ARCHITECTURE.md`: original design notes. `app/docs/demo-progress.md`: dated progress and handover log.
 
 ### Automated testing
@@ -414,9 +464,20 @@ Tests use `openDb(':memory:')` and real Socket.IO clients on a random port, so t
 - Secrets (tokens, keys, passwords) are stored only as hashes; logs never print them.
 - The client never trusts its own state for anything the server decides.
 
-### Dev-ops
+### Coding conventions
 
-There is no CI workflow yet. Before pushing, run `npm run typecheck`, `npm test` and `npm run build`. Keep `.env`, `server/data/` and any logins file out of Git (all are ignored).
+The code follows the CS2113 / SE-EDU coding-standard principles, adapted to TypeScript:
+
+- **Doc comments.** Every exported function, type and constant has a TSDoc comment (`/** … */`), TypeScript's equivalent of JavaDoc. The first sentence says what it does; `@param`, `@returns` and `@throws` are added where they are not obvious from the types.
+- **File headers.** Each source file starts with a comment saying what it is for and, where useful, why it is designed that way.
+- **Names.** `camelCase` for functions and variables, `PascalCase` for types and React components, `UPPER_SNAKE_CASE` for constants. Booleans read as questions (`canPair`, `isPracticeRestricted`).
+- **No magic numbers.** Rules shared by server and client live once in `protocol.ts`, for example `BASE_POINTS`, `CONDUCT_HOLD_MS`, `MIN_MINUTES` and `MAX_MINUTES`.
+- **One place per concern.** All SQL is in `db.ts`; all wire types are in `protocol.ts`; each screen is one file in `client/src/screens/`.
+- **Schema changes** are new migrations at the end of the list, never edits to shipped ones.
+
+### Releases and checks
+
+Releases are lightweight Git tags (`v0.1`) with a GitHub Release page. There is no CI workflow yet. Before pushing, run `npm run typecheck`, `npm test` and `npm run build`. Keep `.env`, `server/data/` and any logins file out of Git (all are ignored).
 
 <a id="product-scope"></a>
 

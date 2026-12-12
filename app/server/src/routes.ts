@@ -1,6 +1,6 @@
 /*
- * REST API. Realtime practice (pairing, chat, timer) arrives over WebSocket in step 2;
- * everything that is a simple request and response lives here.
+ * REST API: everything that is a simple request and response. Live practice (pairing, chat,
+ * timer) runs over Socket.IO in practice.ts.
  *
  *   POST /api/identity   create an anonymous identity for a new device
  *   GET  /api/me         alias and points for the device's token
@@ -156,6 +156,12 @@ function requireUser(db: Db) {
   };
 }
 
+/**
+ * Builds the `/api` router for learners, content, moderation and development helpers.
+ *
+ * @param db Open database.
+ * @param options Keys, limits, pilot set, clock and development-only settings.
+ */
 export function apiRouter(db: Db, options: ApiOptions = {}): express.Router {
   const router = express.Router();
   const now = options.now ?? Date.now;

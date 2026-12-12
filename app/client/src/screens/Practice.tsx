@@ -23,6 +23,11 @@ import { Chat, Ended, Paused, Scenario, Swap } from './practice/Session.tsx';
 import { ReportSheet, SupportSheet } from './practice/sheets.tsx';
 import { getReply, TimerChip, useSecondsLeft, type PracticeSocket } from './practice/shared.tsx';
 
+/**
+ * The practice flow: learning gate, pairing, live session, debrief and real-world step.
+ *
+ * @param onRoundSaved Reloads the learner's numbers after a round is saved.
+ */
 export function Practice({ meState, onRoundSaved }: { meState: MeState; onRoundSaved: () => Promise<void> }) {
   const token = meState.status === 'ready' ? readToken() : null;
   const sessions = meState.status === 'ready' ? meState.me.sessions : undefined;

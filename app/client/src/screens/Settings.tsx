@@ -20,6 +20,7 @@ import { PracticeLimits } from './PracticeLimits.tsx';
 import { navigate } from '../router.ts';
 import { PasswordField, SchoolLevelPicker, usernameHint } from './AccountForm.tsx';
 
+/** The Settings screen: alias, numbers, practice safety, practice limits and account. */
 export function Settings({ meState, onMe }: { meState: MeState; onMe: (me: Me) => void }) {
   const me = meState.status === 'ready' ? meState.me : null;
   const [copy, setCopy] = useState<HomeContent | null>(null);

@@ -15,6 +15,7 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { Moderator } from './config.ts';
 import { deleteExpiredReportTranscripts, REPORT_RETENTION, type Db, type ReportRetention } from './db.ts';
 
+/** HTTP header that carries a moderator key. */
 export const MODERATOR_HEADER = 'x-moderator-key';
 
 /** A new moderator key and the line to put in MODERATOR_KEYS (see scripts/moderator-key.ts). */
@@ -23,6 +24,7 @@ export function newModeratorKey(name: string): { key: string; entry: string } {
   return { key, entry: `${name}:${hashKey(key)}` };
 }
 
+/** Hashes a moderator or admin key with SHA-256; only the hash is configured. */
 export function hashKey(key: string): string {
   return createHash('sha256').update(key).digest('hex');
 }

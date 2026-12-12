@@ -21,6 +21,7 @@ import { FILTER_GROUPS } from '../supportFilters.ts';
 
 /** Words for each school level: the same as Find Support's "I am a…" filter, so both always agree. */
 const statusOptions = FILTER_GROUPS.find((group) => group.key === 'status')!.options;
+/** Display text for each school level. */
 export const SCHOOL_LEVEL_LABEL = Object.fromEntries(
   SCHOOL_LEVELS.map((level) => [level, statusOptions.find(([value]) => value === level)?.[1] ?? level]),
 ) as Record<SchoolLevel, string>;
@@ -78,6 +79,12 @@ export function usernameHint(username: string): string | null {
   return '3–20 letters, numbers or _, starting with a letter.';
 }
 
+/**
+ * Create-account or sign-in form.
+ *
+ * @param mode Which form to show.
+ * @param onMe Called with the learner's details after success.
+ */
 export function AccountForm({ mode, meState, onMe }: { mode: 'register' | 'sign-in'; meState: MeState; onMe: (me: Me) => void }) {
   const me = meState.status === 'ready' ? meState.me : null;
   const [username, setUsername] = useState('');

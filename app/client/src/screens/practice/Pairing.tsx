@@ -9,12 +9,14 @@ import { Note, Sheet } from '../../components.tsx';
 import { Icon } from '../../icons.tsx';
 import { AVATAR, roleName } from './shared.tsx';
 
+/** What the learner has chosen on the Pairing screen. */
 export interface Choices {
   mode: PracticeMode;
   role: PracticeRole;
   minutes: number; // MIN_MINUTES to MAX_MINUTES
 }
 
+/** The Pairing screen: mode, first role, round length, and the button to search or create a room. */
 export function Pairing(props: {
   choices: Choices;
   onChange: (choices: Choices) => void;

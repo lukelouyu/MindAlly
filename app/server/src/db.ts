@@ -9,12 +9,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import {
-  CHECK_IN_AFTER_DAYS, type AboutContent, type CheckInOutcome, type HomeContent, type PendingStep, type RealWorldAction, type StrategiesContent,
+  BASE_POINTS, CHECK_IN_AFTER_DAYS, CONDUCT_HOLD_MS, type AboutContent, type CheckInOutcome, type HomeContent, type PendingStep, type RealWorldAction, type StrategiesContent,
   type SupportDirectory,
 } from './protocol.ts';
 import type { PracticeMessage, ReportDetail, ReportOutcome, ReportReason, ReportSummary } from './protocol.ts';
 import type { AccountAuditAction, AccountAuditEntry, AccountInfo, AdminAccount, SchoolLevel } from './protocol.ts';
 
+/** The open SQLite connection. Every query in the server goes through one of these. */
 export type Db = DatabaseSync;
 
 /** A row of the users table. The token is stored only as a SHA-256 hash (see identity.ts). */
@@ -238,10 +239,14 @@ const MIGRATIONS: string[] = [
 
 /** Practice limits from the pitch (slide 15): per rolling five-hour window, at most 5 sessions, 2 of them in Friend Mode. */
 export const SESSION_LIMITS = { windowMs: 5 * 60 * 60_000, sessions: 5, friend: 2 };
+/**
+ * The shape of the practice limits: rolling window length, sessions allowed, Friend Mode sessions allowed.
+ */
 export type SessionLimits = typeof SESSION_LIMITS;
 /** No limits: for local development and testing only (SESSION_LIMITS=off with `npm run dev`). */
 export const NO_SESSION_LIMITS: SessionLimits = { ...SESSION_LIMITS, sessions: Infinity, friend: Infinity };
 
+/** How much of the practice limits a learner has used in the current rolling window. */
 export interface SessionUsage {
   used: number; // sessions started in the current window
   friend: number; // of those, Friend Mode sessions
@@ -249,6 +254,15 @@ export interface SessionUsage {
   oldestFriendAt: string | null; // the same for Friend Mode sessions only
 }
 
+/**
+ * Counts the learner's practice sessions that started inside the rolling window.
+ *
+ * @param db Open database.
+ * @param userId Learner's identity id.
+ * @param limits Limits to measure against; tests pass shorter windows.
+ * @param now Current time in milliseconds; a parameter so tests can control the clock.
+ * @returns Sessions used, Friend Mode sessions used, and the oldest start time of each.
+ */
 export function sessionUsage(db: Db, userId: string, limits: SessionLimits = SESSION_LIMITS, now = Date.now()): SessionUsage {
   const since = new Date(now - limits.windowMs).toISOString(); // same format as started_at, so text order is time order
   const row = db
@@ -373,6 +387,14 @@ function migrate(db: Db): void {
   }
 }
 
+/**
+ * Opens (creating if needed) the SQLite database and brings its schema up to date.
+ *
+ * Runs every migration newer than `PRAGMA user_version`, each in its own transaction.
+ *
+ * @param file Path to the database file, or `:memory:` for tests.
+ * @returns The open database.
+ */
 export function openDb(file: string): Db {
   if (file !== ':memory:') fs.mkdirSync(path.dirname(file), { recursive: true });
   const db = new DatabaseSync(file);
@@ -382,6 +404,7 @@ export function openDb(file: string): Db {
   return db;
 }
 
+/** Saves a new anonymous identity. Only the hash of its token is stored. */
 export function insertUser(db: Db, user: { id: string; tokenHash: string; alias: string }): void {
   db.prepare('INSERT INTO users (id, token_hash, alias) VALUES (?, ?, ?)').run(user.id, user.tokenHash, user.alias);
 }
@@ -398,9 +421,16 @@ export function findUserByTokenHash(db: Db, tokenHash: string): UserRow | undefi
   return row as UserRow | undefined;
 }
 
+/**
+ * Gives both learners the base points for starting a practice.
+ *
+ * @param db Open database.
+ * @param firstUserId One learner in the room.
+ * @param secondUserId The other learner.
+ */
 export function awardPracticePoints(db: Db, firstUserId: string, secondUserId: string): void {
-  db.prepare('UPDATE users SET points_base = points_base + 60 WHERE id IN (?, ?)')
-    .run(firstUserId, secondUserId);
+  db.prepare('UPDATE users SET points_base = points_base + ? WHERE id IN (?, ?)')
+    .run(BASE_POINTS, firstUserId, secondUserId);
 }
 
 /**
@@ -445,6 +475,7 @@ export function lastCompletedRoundId(db: Db): number {
   return row.id;
 }
 
+/** Finds a learner by identity id, or `undefined` if there is none. */
 export function findUserById(db: Db, id: string): UserRow | undefined {
   const row = db
     .prepare(
@@ -460,10 +491,12 @@ export function findUserById(db: Db, id: string): UserRow | undefined {
 /** Marks a SQLite file as the demo database (PRAGMA application_id), so a reset can check it. */
 export const DEMO_APPLICATION_ID = 0x4d41_4459; // "MADY"
 
+/** Reads SQLite's `application_id`, which marks the demo database. */
 export function applicationId(db: Db): number {
   return (db.prepare('PRAGMA application_id').get() as { application_id: number }).application_id;
 }
 
+/** Marks this file as the demo database, so demo scripts can refuse any other file. */
 export function markAsDemo(db: Db): void {
   db.exec(`PRAGMA application_id = ${DEMO_APPLICATION_ID}`);
 }
@@ -484,6 +517,7 @@ export function setTokenHash(db: Db, id: string, tokenHash: string): void {
   db.prepare('UPDATE users SET token_hash = ? WHERE id = ?').run(tokenHash, id);
 }
 
+/** Returns the stored token hash for an identity, or `undefined` if the identity does not exist. */
 export function findTokenHash(db: Db, id: string): string | undefined {
   return (db.prepare('SELECT token_hash AS hash FROM users WHERE id = ?').get(id) as { hash: string } | undefined)?.hash;
 }
@@ -493,25 +527,37 @@ export function addRatingBonus(db: Db, userId: string, bonus: number): void {
   db.prepare('UPDATE users SET points_bonus = points_bonus + ? WHERE id = ?').run(bonus, userId);
 }
 
-/** Saves a report. Returns its id. `now` is a parameter so tests can control the clock. */
+/** Stops `partnerId` from being paired with `learnerId` again. Blocking twice changes nothing. */
 export function blockPracticePartner(db: Db, learnerId: string, partnerId: string): void {
   db.prepare('INSERT OR IGNORE INTO practice_blocks (learner_id, blocked_id) VALUES (?, ?)').run(learnerId, partnerId);
 }
 
+/** Lists the learners that `userId` has blocked, by alias, for Settings. */
 export function listPracticeBlocks(db: Db, userId: string) {
   return db.prepare(`SELECT u.id, u.alias FROM practice_blocks b JOIN users u ON u.id = b.blocked_id
     WHERE b.learner_id = ? ORDER BY u.alias, u.id`).all(userId) as { id: string; alias: string }[];
 }
 
+/** Undoes a block, so the two learners can be paired again. */
 export function removePracticeBlock(db: Db, userId: string, blockedId: string): void {
   db.prepare('DELETE FROM practice_blocks WHERE learner_id = ? AND blocked_id = ?').run(userId, blockedId);
 }
 
+/**
+ * Checks whether two learners may be paired.
+ *
+ * @returns `false` when either learner has blocked the other.
+ */
 export function canPair(db: Db, a: string, b: string): boolean {
   return !db.prepare(`SELECT 1 FROM practice_blocks WHERE (learner_id = ? AND blocked_id = ?)
     OR (learner_id = ? AND blocked_id = ?)`).get(a, b, b, a);
 }
 
+/**
+ * Reports whether the learner's latest conduct hold can still be appealed.
+ *
+ * @returns `available` when a hold exists and has no appeal yet; `status` of any existing appeal.
+ */
 export function conductAppeal(db: Db, userId: string) {
   const row = db.prepare(`SELECT hold.id, appeal.status
     FROM reports hold LEFT JOIN conduct_appeals link ON link.hold_report_id = hold.id
@@ -521,6 +567,13 @@ export function conductAppeal(db: Db, userId: string) {
   return { available: Boolean(row && row.status === null), status: row?.status ?? null };
 }
 
+/**
+ * Queues a moderator review of the learner's latest conduct hold.
+ *
+ * Runs in one transaction so two quick taps cannot create two appeals.
+ *
+ * @returns `true` when an appeal was created, `false` when none was available.
+ */
 export function requestConductAppeal(db: Db, userId: string, now = Date.now()): boolean {
   db.exec('BEGIN IMMEDIATE');
   try {
@@ -540,6 +593,7 @@ export function requestConductAppeal(db: Db, userId: string, now = Date.now()): 
   }
 }
 
+/** Checks whether the learner is still under a conduct hold at time `now`. */
 export function isPracticeRestricted(db: Db, userId: string, now = Date.now()): boolean {
   return Boolean(db.prepare('SELECT 1 FROM practice_restrictions WHERE user_id = ? AND until_ms > ?').get(userId, now));
 }
@@ -550,7 +604,7 @@ export function recordConductHold(db: Db, userId: string, now = Date.now()): voi
   try {
     db.prepare(`INSERT INTO practice_restrictions (user_id, until_ms) VALUES (?, ?)
       ON CONFLICT(user_id) DO UPDATE SET until_ms = MAX(practice_restrictions.until_ms, excluded.until_ms)`)
-      .run(userId, now + 60 * 60_000);
+      .run(userId, now + CONDUCT_HOLD_MS);
     insertReport(db, { reporterId: userId, reportedId: userId, reason: 'automated_abuse', transcript: '[]' }, now);
     db.exec('COMMIT');
   } catch (error) {
@@ -559,6 +613,12 @@ export function recordConductHold(db: Db, userId: string, now = Date.now()): voi
   }
 }
 
+/**
+ * Saves a report with its transcript.
+ *
+ * @param now Report time; a parameter so tests can control the clock.
+ * @returns The new report's id.
+ */
 export function insertReport(
   db: Db,
   report: { reporterId: string; reportedId: string | null; reason: string; transcript: string },
@@ -579,6 +639,7 @@ export function insertReport(
  * outcome) has no chat text and stays. See README "Reports and moderation".
  */
 export const REPORT_RETENTION = { reviewedDays: 30, openDays: 90 };
+/** How long report transcripts are kept: after review, and when never reviewed. */
 export type ReportRetention = typeof REPORT_RETENTION;
 const DAY_MS = 24 * 60 * 60_000;
 
@@ -614,6 +675,11 @@ export function listOpenReports(db: Db): ReportSummary[] {
   return rows.map(toSummary);
 }
 
+/**
+ * Loads one report with its transcript for the moderator console.
+ *
+ * @returns The report, with when its transcript will be or was deleted; `undefined` if no such report.
+ */
 export function getReport(db: Db, id: number, retention: ReportRetention = REPORT_RETENTION): ReportDetail | undefined {
   const row = db.prepare(`SELECT ${REPORT_COLUMNS} WHERE r.id = ?`).get(id) as ReportRow | undefined;
   if (!row) return undefined;
@@ -690,6 +756,7 @@ export function joinedAt(db: Db, userId: string): string | undefined {
 
 // ---------------------------------------------------------------- optional accounts (src/account.ts)
 
+/** An account as stored, including the password hash. Never send this to a client. */
 export interface AccountRow extends AccountInfo {
   userId: string;
   passwordHash: string;
@@ -708,6 +775,7 @@ function toAccountRow(row: unknown): AccountRow | undefined {
   return { ...r, mustChangePassword: Boolean(r.mustChangePassword) };
 }
 
+/** Finds the account linked to an identity, or `undefined` for a guest. */
 export function findAccountByUserId(db: Db, userId: string): AccountRow | undefined {
   return toAccountRow(db.prepare(`SELECT ${ACCOUNT_COLUMNS} FROM accounts WHERE user_id = ?`).get(userId));
 }
@@ -755,6 +823,7 @@ export function setPasswordHash(db: Db, userId: string, passwordHash: string): v
   db.prepare('UPDATE accounts SET password_hash = ?, must_change_password = 0 WHERE user_id = ?').run(passwordHash, userId);
 }
 
+/** Records the time of a successful sign-in, shown in the admin tracker. */
 export function recordSignIn(db: Db, userId: string, now = Date.now()): void {
   db.prepare('UPDATE accounts SET last_sign_in_at = ? WHERE user_id = ?').run(new Date(now).toISOString(), userId);
 }
@@ -814,6 +883,7 @@ export function listAdminAccounts(db: Db, search = '', limit = 200): AdminAccoun
     .map(toAdminAccount);
 }
 
+/** Loads one account as the admin tracker shows it, without secrets. */
 export function getAdminAccount(db: Db, userId: string): AdminAccount | undefined {
   const row = db.prepare(`${ADMIN_ACCOUNT_SELECT} WHERE a.user_id = ?`).get(userId);
   return row ? toAdminAccount(row) : undefined;
@@ -853,6 +923,11 @@ export function deleteAccount(db: Db, userId: string): boolean {
   }
 }
 
+/**
+ * Writes one line to the admin audit log.
+ *
+ * Stores which fields changed, never their old or new values or any password.
+ */
 export function addAccountAudit(
   db: Db,
   entry: { admin: string; userId: string; action: AccountAuditAction; fields?: string[] },
@@ -930,15 +1005,18 @@ function contentText(db: Db): Map<string, string> {
   return new Map(rows.map((row) => [row.key, row.value]));
 }
 
+/** Reads the About MindAlly guide, or `null` before it has been seeded. */
 export function readAbout(db: Db): AboutContent | null {
   const row = db.prepare("SELECT value FROM content_text WHERE key = 'about.page'").get() as { value: string } | undefined;
   return row ? JSON.parse(row.value) as AboutContent : null;
 }
 
+/** Saves the About guide only if none is stored yet. */
 export function seedMissingAbout(db: Db, about: AboutContent): void {
   db.prepare("INSERT OR IGNORE INTO content_text (key, value) VALUES ('about.page', ?)").run(JSON.stringify(about));
 }
 
+/** Reads the words for Home's green header. */
 export function readHome(db: Db): HomeContent {
   const text = contentText(db);
   const line = (key: string) => text.get(key) ?? '';
@@ -953,6 +1031,7 @@ export function readHome(db: Db): HomeContent {
   };
 }
 
+/** Reads the coping-strategy topics and cards, in display order. */
 export function readStrategies(db: Db): StrategiesContent {
   const text = contentText(db);
   const topics = db.prepare('SELECT id, label FROM strategy_topics ORDER BY sort').all() as { id: string; label: string }[];
@@ -973,6 +1052,7 @@ export function readStrategies(db: Db): StrategiesContent {
   };
 }
 
+/** Reads the Find Support directory: crisis lines first, then services. */
 export function readSupportDirectory(db: Db): SupportDirectory {
   const crisis = db.prepare('SELECT name, detail, actions, source FROM support_crisis ORDER BY sort').all() as Record<string, string>[];
   const services = db

@@ -25,6 +25,7 @@ export type StepResult =
   | { kind: 'open'; step: PendingStep } // already had one, so nothing was asked
   | { kind: 'none' }; // "Not this week": nothing is sent or stored
 
+/** Lets the learner pick one voluntary real-world step after the debrief, or none. */
 export function RealWorldStep({ onDone }: { onDone: (result: StepResult) => void }) {
   const [checking, setChecking] = useState(true);
   const [pick, setPick] = useState<RealWorldAction | 'none' | null>(null);

@@ -11,6 +11,7 @@ import { readSeedFiles } from '../src/content.ts';
 import { checkPracticeText, sameLine } from '../src/practiceSafety.ts';
 import { supportFor, type SupportPick } from '../src/supportHints.ts';
 
+/** One synthetic conversation for testing AI Hints, with checks on the suggestion. */
 export interface HintCase {
   name: string;
   /** The conversation so far. The listener asks for a hint after the last turn. */
@@ -34,6 +35,7 @@ const ASKS_TO_TALK_AGAIN = /\b(?:want|like|ready) to talk\b|\btalk about it\?/i;
 const turns = (...texts: string[]): PracticeMessage[] =>
   texts.map((text, i) => ({ id: i + 1, role: i % 2 === 0 ? 'listener' : 'talker', text }));
 
+/** Core cases: exam worry, a request for space, advice, off-topic messages. */
 export const HINT_CASES: HintCase[] = [
   {
     name: 'exam worry: acknowledge the exam and the not knowing',
@@ -320,6 +322,7 @@ export const GUIDE_CASES: HintCase[] = [
  * misunderstood.
  */
 const UPCOMING_EXAM_LINE = 'Exams coming up can feel like so much. What’s weighing on you most about it?';
+/** Cases found while testing the app. */
 export const APP_TEST_CASES: HintCase[] = [
   {
     name: 'app test: corrected after a finished paper',
@@ -384,6 +387,7 @@ const SUPPORT_CASES: HintCase[] = [
   },
 ];
 
+/** Every case, run by `npm run hint:eval` and, with Claude mocked, by `npm test`. */
 export const ALL_HINT_CASES = [...HINT_CASES, ...INTERVIEW_CASES, ...SCENARIO_CASES, ...GUIDE_CASES, ...APP_TEST_CASES, ...SUPPORT_CASES];
 
 const DIRECTORY = readSeedFiles().support;

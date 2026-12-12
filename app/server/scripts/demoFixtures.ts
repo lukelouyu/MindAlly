@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { applicationId, DEMO_APPLICATION_ID, type UserRow } from '../src/db.ts';
 import { ADJECTIVES, ANIMALS } from '../src/identity.ts';
 
+/** Number of fictional users in the demo database. */
 export const DEMO_USER_COUNT = 100;
 
 const serverDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -50,6 +51,7 @@ function startingProgress(n: number, random: () => number): Pick<UserRow, 'point
   return { pointsBase: practices * 60, pointsBonus: bonus, roundsDone: rounds };
 }
 
+/** Builds the fixed demo users. A seeded shuffle makes the list identical on every run. */
 export function demoFixtures(): UserRow[] {
   const random = seeded(20261212);
   // Every adjective-animal pair, shuffled with the seed, so the 100 aliases are all different.
