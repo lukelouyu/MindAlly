@@ -1,0 +1,78 @@
+@startuml PracticeRoomClassDiagram
+!include style.puml
+!pragma layout smetana
+title Live practice: in-memory room model (practice.ts)
+
+class Room {
+  code: string
+  sessionId: string
+  mode: PracticeMode
+  minutes: number
+  hostRole: PracticeRole
+  phase: PracticePhase
+  round: 1 | 2
+  remainingMs: number
+  endsAt: number
+  checking: boolean
+  messages: PracticeMessage[]
+}
+class Seat {
+  ready: boolean
+  warnings: number
+  lastHintAt: number
+  lastSendAt: number
+}
+class UserRow <<db row>> {
+  id: string
+  alias: string
+  pointsBase: number
+  pointsBonus: number
+  roundsDone: number
+}
+class PracticeMessage {
+  id: number
+  role: PracticeRole
+  text: string
+}
+class LiveScenario {
+  title: string
+  context: string
+  listener: string
+  talker: string
+}
+class PracticeState <<sent to clients>> {
+  code: string
+  mode: PracticeMode
+  phase: PracticePhase
+  round: 1 | 2
+  role: PracticeRole
+  partner: string | null
+  ready: boolean
+  timer: remainingMs, totalMs, running
+  endReason: PracticeEnd | null
+  messages: PracticeMessage[]
+}
+enum PracticePhase {
+  waiting
+  preview
+  chat
+  swap
+  paused
+  ended
+}
+enum PracticeRole {
+  listener
+  talker
+}
+
+Room "1" *-- "1..2" Seat : seats
+Seat --> "1" UserRow : user
+Room "1" *-- "*" PracticeMessage
+Room --> "0..1" LiveScenario
+Room --> PracticePhase
+Room ..> PracticeState : broadcast() builds one per seat
+note right of Room
+  Lives only in server memory.
+  Chat text is dropped when the room ends.
+end note
+@enduml

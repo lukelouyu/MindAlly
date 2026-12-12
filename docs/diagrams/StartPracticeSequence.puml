@@ -1,0 +1,40 @@
+@startuml StartPracticeSequence
+!include style.puml
+title Friend Mode: creating, joining and starting a practice
+
+actor "Learner A" as A
+actor "Learner B" as B
+participant "practice.ts" as P
+participant "learning.ts" as L
+participant "db.ts" as D
+
+A -> P : practice:create(setup, agreed)
+activate P
+P -> L : practiceEligibility(A)
+L --> P : null (passed)
+P -> D : isPracticeRestricted(A), sessionUsage(A)
+D --> P : allowed
+P --> A : reply(code)
+deactivate P
+B -> P : practice:join(code, agreed)
+activate P
+P -> L : practiceEligibility(B)
+P -> D : canPair(A, B)
+P -> P : setPhase(room, 'preview')
+P --> A : practice:state(preview)
+P --> B : practice:state(preview)
+deactivate P
+A -> P : practice:ready
+B -> P : practice:ready
+activate P
+P -> D : startPracticeSession(A, B)\nrecords starts and +BASE_POINTS, one transaction
+alt a limit was reached meanwhile
+  P --> A : practice:state(ended)
+  P --> B : practice:state(ended)
+else
+  P -> P : startTimer(room)
+  P --> A : practice:state(chat, round 1)
+  P --> B : practice:state(chat, round 1)
+end
+deactivate P
+@enduml

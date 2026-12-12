@@ -59,6 +59,12 @@ export async function verifyPassword(password: string, stored: string): Promise<
  * time hashing, so how long it takes doesn't reveal which usernames exist.
  */
 let dummyHash: Promise<string> | null = null;
+/**
+ * A hash of a random password, made once.
+ *
+ * Sign-in checks an unknown username against it, so a missing account takes as long
+ * to refuse as a wrong password and does not reveal which usernames exist.
+ */
 export function dummyPasswordHash(): Promise<string> {
   dummyHash ??= hashPassword(randomBytes(16).toString('hex'));
   return dummyHash;

@@ -1,0 +1,51 @@
+@startuml ArchitectureDiagram
+!include style.puml
+!pragma layout smetana
+title MindAlly architecture
+
+actor Learner
+actor "Moderator / Admin" as Staff
+
+package "Browser (phone or laptop)" {
+  component "React screens\nclient/src/screens" as Screens
+  component "api.ts\nREST client" as Api
+  component "socket.io-client\npractice events" as Sock
+  component "moderator.html / admin.html" as StaffPages
+}
+
+package "Node server (one process)" {
+  component "index.ts\ncreateApp / createMindAllyServer" as Index
+  component "routes.ts\napiRouter" as Routes
+  component "accountAdmin.ts\naccountAdminRouter" as Admin
+  component "practice.ts\nattachPractice" as Practice
+  component "practiceSafety.ts\nunsafePhrases.ts" as Rules
+  component "practiceAI.ts\ncreatePracticeAI" as AI
+  component "learning.ts\naccount.ts\nmoderation.ts" as Domain
+  component "db.ts\nmigrations + all SQL" as Db
+}
+
+database "SQLite\nserver/data/mindally.sqlite" as File
+cloud "Claude Messages API\n(optional)" as Claude
+
+Learner --> Screens
+Staff --> StaffPages
+Screens --> Api
+Screens --> Sock
+Api --> Routes : HTTPS /api
+StaffPages --> Admin : X-Admin-Key
+StaffPages --> Routes : X-Moderator-Key
+Sock --> Practice : WebSocket /socket.io
+Index --> Routes
+Index --> Admin
+Index --> Practice
+Routes --> Domain
+Practice --> Rules
+Practice --> AI
+Practice --> Domain
+Routes --> Db
+Admin --> Db
+Practice --> Db
+Domain --> Db
+Db --> File
+AI ..> Claude
+@enduml

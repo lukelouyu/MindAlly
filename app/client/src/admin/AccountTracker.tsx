@@ -49,6 +49,9 @@ async function call<T>(key: string, path: string, init: RequestInit = {}): Promi
   return body;
 }
 
+/**
+ * The admin account tracker page: key sign-in, account search, corrections, audit log and pilot impact.
+ */
 export function AccountTracker() {
   const [key, setKey] = useState<string | null>(null);
   const [signInError, setSignInError] = useState<string | null>(null);

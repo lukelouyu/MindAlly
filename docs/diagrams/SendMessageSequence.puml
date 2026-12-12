@@ -1,0 +1,36 @@
+@startuml SendMessageSequence
+!include style.puml
+title Sending a practice message through the safety pipeline
+
+actor Sender
+participant "Session.tsx" as UI
+participant "practice.ts" as P
+participant "practiceSafety.ts" as R
+participant "practiceAI.ts" as AI
+participant "Partner client" as T
+
+Sender -> UI : type and tap send
+UI -> P : practice:send(text)
+activate P
+P -> R : reviewPracticeText(text, role)
+activate R
+R --> P : category, note
+deactivate R
+alt rule hit: personal info / unsafe phrase / risk
+  P --> UI : reply(held, note) to sender only
+  opt pause or end
+    P -> P : pause(room) / finish(room, 'safety')
+    P -> T : practice:state
+  end
+else rules pass and AI configured
+  P -> AI : check(scenario, role, last 3 turns, text)
+  activate AI
+  AI --> P : allow | personal_info | cue | warning | pause | end
+  deactivate AI
+  note right of AI : error or 5 s timeout -> local verdict
+  P -> P : append message
+  P -> UI : practice:state
+  P -> T : practice:state
+end
+deactivate P
+@enduml

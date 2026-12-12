@@ -10,6 +10,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 
+/** Stage of a pull-to-refresh gesture. */
 export type PullStatus = 'idle' | 'pull' | 'release' | 'refreshing' | 'done' | 'failed';
 
 const MAX_PULL = 150; // the dome never stretches further than this (px)
@@ -20,6 +21,12 @@ const MIN_SPIN_MS = 700; // keep "Refreshing…" up long enough to read, even on
 const DONE_MS = 900; // how long "Updated" stays before springing back
 const SETTLE_MS = 650; // matches the spring transition in app.css
 
+/**
+ * React hook for Home's living header: shrinks it on scroll and runs pull to refresh.
+ *
+ * @param onRefresh Called when the learner pulls far enough and lets go.
+ * @returns Refs to attach and the current pull state.
+ */
 export function useHomeHeader(onRefresh: () => Promise<unknown>) {
   const viewRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);

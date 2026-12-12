@@ -22,6 +22,7 @@ const TOKEN_KEY = SLOT && /^[a-z0-9]{1,8}$/.test(SLOT) ? `mindally.token.${SLOT}
 const TIMEOUT_MS = 10_000;
 let memoryToken: string | null = null;
 
+/** Reads this device's token (per `?slot=` in the simulator), or `null` for a new device. */
 export function readToken(): string | null {
   try {
     return localStorage.getItem(TOKEN_KEY) ?? memoryToken;
@@ -150,6 +151,7 @@ async function fetchMe(): Promise<Me> {
   return body.me;
 }
 
+/** Loads the Find Support directory. Public: needs no token. */
 export async function loadSupport(): Promise<SupportDirectory> {
   const dir = await request<SupportDirectory>('/api/support');
   if (!Array.isArray(dir.services) || !Array.isArray(dir.crisis)) {
@@ -172,6 +174,7 @@ export function loadAboutContent(): Promise<AboutContent> {
   return request('/api/about');
 }
 
+/** Loads the words for Home's green header. Public. */
 export async function loadHomeContent(): Promise<HomeContent> {
   const content = await request<HomeContent>('/api/home');
   if (typeof content.greetings?.morning !== 'string' || typeof content.profileNote !== 'string') {
@@ -259,21 +262,38 @@ export async function signOut(): Promise<Me> {
 export async function newAlias(): Promise<Me> {
   return asMe(await request<Me>('/api/me/alias', authed({ method: 'POST', body: '{}' })));
 }
+/** Loads the learner's lessons, questions and progress. */
 export function loadLearning(): Promise<LearningStatus> {
   return request('/api/learning', authed());
 }
 
+/**
+ * Submits an answer to a lesson question.
+ *
+ * @param lesson Lesson number, from 0.
+ * @param answer Index of the chosen option.
+ * @returns Updated progress.
+ */
 export function saveLesson(lesson: number, answer: number): Promise<LearningProgress> {
   return request('/api/learning/lesson', authed({ method: 'POST', body: JSON.stringify({ lesson, answer }) }));
 }
 
+/**
+ * Submits the knowledge check.
+ *
+ * @param answers Index of the chosen option for each question.
+ * @param agreed Whether the learner ticked the safety agreement.
+ * @returns Updated progress, including the score.
+ */
 export function saveAssessment(answers: number[], agreed: boolean): Promise<LearningProgress> {
   return request('/api/learning/assessment', authed({ method: 'POST', body: JSON.stringify({ answers, agreed }) }));
 }
+/** Loads the optional practice self-checks and which one is due. */
 export function loadMeasurement(): Promise<PracticeMeasurement> {
   return request('/api/measurement', authed());
 }
 
+/** Submits the before- or after-practice self-check. */
 export function saveMeasurement(phase: 'before' | 'after', answers: number[]): Promise<PracticeMeasurement> {
   return request('/api/measurement', authed({ method: 'POST', body: JSON.stringify({ phase, answers }) }));
 }
@@ -282,9 +302,11 @@ interface AppealStatus {
   available: boolean;
   status: 'open' | 'reviewed' | null;
 }
+/** Checks whether the learner's latest conduct hold can be appealed. */
 export function conductAppealStatus(): Promise<AppealStatus> {
   return request('/api/conduct-appeal', authed());
 }
+/** Asks a moderator to review the learner's latest conduct hold. */
 export function submitConductAppeal(): Promise<AppealStatus> {
   return request('/api/conduct-appeal', authed({ method: 'POST' }));
 }
@@ -292,9 +314,11 @@ export function submitConductAppeal(): Promise<AppealStatus> {
 interface PracticeBlockList {
   blocks: { id: string; alias: string }[];
 }
+/** Lists the partners this learner has blocked. */
 export function loadPracticeBlocks(): Promise<PracticeBlockList> {
   return request('/api/practice-blocks', authed());
 }
+/** Unblocks a partner. Returns the updated list. */
 export function removePracticeBlock(id: string): Promise<PracticeBlockList> {
   return request(`/api/practice-blocks/${encodeURIComponent(id)}`, authed({ method: 'DELETE' }));
 }

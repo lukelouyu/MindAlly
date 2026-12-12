@@ -1,0 +1,34 @@
+@startuml SignInSequence
+!include style.puml
+title Signing in to an optional account
+
+actor Learner
+participant "AccountForm.tsx" as UI
+participant "routes.ts" as R
+participant "account.ts" as A
+participant "db.ts" as D
+
+Learner -> UI : username, password
+UI -> R : POST /api/account/sign-in
+activate R
+R -> A : SignInThrottle.waitMs(username)
+alt locked (5 failures in 15 min)
+  R --> UI : 429 try later
+else
+  R -> D : findAccountByUsername
+  alt unknown username
+    R -> A : verify against dummyPasswordHash()
+    note right : same time and message as a wrong password
+    R --> UI : 401 don't match
+  else known
+    R -> A : verifyPassword (scrypt)
+    alt correct and not locked
+      R -> D : addDeviceToken(hash), recordSignIn
+      R --> UI : 200 new device token, Me
+    else
+      R --> UI : 401 / 403 locked
+    end
+  end
+end
+deactivate R
+@enduml

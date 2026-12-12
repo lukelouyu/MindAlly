@@ -26,13 +26,17 @@ export interface Me {
 
 /** School levels, the same ids as Find Support's "I am a…" filter (client/src/supportFilters.ts). */
 export const SCHOOL_LEVELS = ['sec', 'jc', 'poly', 'uni', 'work'] as const;
+/** One of SCHOOL_LEVELS. */
 export type SchoolLevel = (typeof SCHOOL_LEVELS)[number];
 
 /** 3–20 letters, digits or _, starting with a letter. Made up by the learner, not their real name. */
 export const USERNAME_PATTERN = /^[A-Za-z][A-Za-z0-9_]{2,19}$/;
+/** Shortest password allowed. */
 export const PASSWORD_MIN = 8;
+/** Longest password allowed; bounds the cost of hashing. */
 export const PASSWORD_MAX = 128;
 
+/** What a learner sees about their own account. */
 export interface AccountInfo {
   username: string;
   schoolLevel: SchoolLevel | null; // null: prefer not to say
@@ -57,7 +61,9 @@ export interface AdminAccount {
   points: number;
 }
 
+/** Kinds of admin change recorded in the audit log. */
 export const ACCOUNT_AUDIT_ACTIONS = ['edit', 'temp_password', 'lock', 'unlock', 'delete'] as const;
+/** One of ACCOUNT_AUDIT_ACTIONS. */
 export type AccountAuditAction = (typeof ACCOUNT_AUDIT_ACTIONS)[number];
 
 /** A line of the tracker's audit log: who changed what, when. Never a password or an old username. */
@@ -115,10 +121,12 @@ export interface SessionAllowance {
  * each id live in the client (screens/practice/RealWorldStep.tsx).
  */
 export const REAL_WORLD_ACTIONS = ['check_in', 'invite', 'share_support'] as const;
+/** One of REAL_WORLD_ACTIONS. */
 export type RealWorldAction = (typeof REAL_WORLD_ACTIONS)[number];
 
 /** Answers to the check-in. `skipped` closes the step without saying what happened. */
 export const CHECK_IN_OUTCOMES = ['did_it', 'tried', 'no_chance', 'skipped'] as const;
+/** One of CHECK_IN_OUTCOMES. */
 export type CheckInOutcome = (typeof CHECK_IN_OUTCOMES)[number];
 
 /** Days between choosing a step and Home asking how it went. */
@@ -131,6 +139,7 @@ export interface PendingStep {
   dueAt: string; // when the check-in opens: chosenAt + CHECK_IN_AFTER_DAYS
   due: boolean; // true once dueAt has passed by the server's clock: Home shows the check-in
 }
+/** Answer of GET /api/action: the open step, or `null`. */
 export interface PendingStepResponse {
   step: PendingStep | null;
 }
@@ -152,6 +161,7 @@ export type Area = 'central' | 'west' | 'island' | 'online';
 /** free, paid (or subsidised), or "ask" when the provider does not publish a cost. */
 export type Cost = 'free' | 'paid' | 'ask';
 
+/** One way to contact a service, such as a phone call or website. */
 export interface ContactAction {
   label: string; // "Call 1771"
   href: string; // "tel:1771"
@@ -165,6 +175,7 @@ export interface CrisisLine {
   source: string; // official page the details were checked against
 }
 
+/** One professional service in Find Support. */
 export interface SupportService {
   id: string;
   name: string;
@@ -180,6 +191,7 @@ export interface SupportService {
   source: string; // where we checked the details
 }
 
+/** Everything Find Support shows. */
 export interface SupportDirectory {
   checkedOn: string; // date every entry was last checked against its source
   crisis: CrisisLine[];
@@ -200,6 +212,7 @@ export interface AboutContent {
   support: { heading: string; description: string; label: string };
 }
 
+/** Words for Home's green header and profile sheet. */
 export interface HomeContent {
   greetings: { morning: string; afternoon: string; evening: string; night: string };
   profileNote: string; // shown in the profile sheet
@@ -214,6 +227,7 @@ export interface StrategiesContent {
   strategies: Strategy[];
 }
 
+/** One coping-strategy card. */
 export interface Strategy {
   id: string;
   topic: string; // a topics[].id
@@ -241,6 +255,7 @@ export interface ApiError {
  * decision: the app does not yet act on it by itself (for example, it has no ban).
  */
 export const REPORT_OUTCOMES = ['no_action', 'warned', 'escalated', 'duplicate'] as const;
+/** One of REPORT_OUTCOMES. */
 export type ReportOutcome = (typeof REPORT_OUTCOMES)[number];
 
 /** One report in the moderator's list of open reports. No chat text here. */
@@ -265,13 +280,19 @@ export interface ReportDetail extends ReportSummary {
   transcriptDeletesAt: string | null; // when the retention rule will delete the transcript
 }
 
+/** Listener supports; Talker plays someone who is struggling. */
 export type PracticeRole = 'listener' | 'talker';
 /** Random Mode pairs two strangers with the same round length; Friend Mode uses a room code. */
 export type PracticeMode = 'random' | 'friend';
 
 /** Learners pick any whole number of minutes per round in this range. */
 export const MIN_MINUTES = 5;
+/** Longest round a learner can choose, in minutes. */
 export const MAX_MINUTES = 10;
+/** Base points each learner earns once, when Round 1 of a practice starts. Kept after Decline. */
+export const BASE_POINTS = 60;
+/** How long a severe-conduct end blocks the sender from starting live practice. */
+export const CONDUCT_HOLD_MS = 60 * 60_000;
 /** What the learner picks on the Pairing screen. `role` is their role in round 1. */
 export interface PracticeSetup {
   mode: PracticeMode;
@@ -279,19 +300,23 @@ export interface PracticeSetup {
   role: PracticeRole;
   agreed: boolean; // ticked both boxes on the safety check
 }
+/** Why a report exists: a learner's choice, or an automatic conduct record or appeal. */
 export type ReportReason = 'unsafe' | 'personal' | 'not_roleplay' | 'other' | 'automated_abuse' | 'conduct_appeal';
+/** Where a practice room is in the session state machine. */
 export type PracticePhase = 'waiting' | 'preview' | 'chat' | 'swap' | 'paused' | 'ended';
 /** `error`: the server could not save a finished round, so it ended the practice rather than guess. */
 export type PracticeEnd = 'completed' | 'declined' | 'disconnected' | 'expired' | 'safety' | 'partner_safety' | 'conduct' | 'error';
 /** `language`: swearing, held with a gentle note (local rule only; not a warning). */
 export type SafetyCategory = 'allow' | 'personal_info' | 'cue' | 'warning' | 'pause' | 'end' | 'language';
 
+/** One chat message, as both learners see it. */
 export interface PracticeMessage {
   id: number;
   role: PracticeRole;
   text: string;
 }
 
+/** Everything a client needs to draw the practice; the server sends it after every change. */
 export interface PracticeState {
   code: string; // room code; only shown in Friend Mode
   mode: PracticeMode;
@@ -311,6 +336,7 @@ export interface PracticeState {
   privateSupport?: boolean;
 }
 
+/** An AI Hint: one coaching tip and one editable reply, shown only to the requester. */
 export interface PracticeHint {
   coaching: string;
   suggestion: string;
@@ -325,9 +351,11 @@ export interface HintSupport {
   detail: string; // one line: who it is for and how to reach it
 }
 
+/** Acknowledgement for a practice event: a value, or a message to show. */
 export type PracticeResult<T = undefined> = { ok: true; value: T } | { ok: false; message: string };
 type Reply<T = undefined> = (result: PracticeResult<T>) => void;
 
+/** Socket.IO events a client sends to the server. */
 export interface PracticeClientEvents {
   /** Friend Mode: open a room and get a code to share. */
   'practice:create': (setup: PracticeSetup, reply: Reply) => void;
@@ -348,10 +376,12 @@ export interface PracticeClientEvents {
   'practice:report': (reason: ReportReason, reply: Reply) => void;
 }
 
+/** Socket.IO events the server sends to a client. */
 export interface PracticeServerEvents {
   'practice:state': (state: PracticeState) => void;
   'practice:settings': (settings: { ai: boolean }) => void;
 }
+/** A learner's lesson and assessment results. */
 export interface LearningProgress {
   completed: number[];
   score: number | null;
@@ -359,12 +389,14 @@ export interface LearningProgress {
   approved: boolean;
 }
 
+/** Answer of GET /api/learning: progress plus the lessons and questions (no answer key). */
 export interface LearningStatus extends LearningProgress {
   pilotRequired: boolean;
   lessons: { title: string; explanation: string; example: string; prompt: string; choices: string[] }[];
   assessment: { prompt: string; choices: string[] }[];
   safetyAgreement: string[];
 }
+/** Optional before- and after-practice self-checks. */
 export interface PracticeMeasurement {
   before: number | null;
   after: number | null;
@@ -372,6 +404,7 @@ export interface PracticeMeasurement {
   questions: { prompt: string; choices: string[] }[];
 }
 
+/** Aggregate pilot figures for the admin tracker; small groups are suppressed. */
 export interface PilotImpact {
   participants: number;
   pairedScores: { count: number; missing: number; before: number; after: number } | null;

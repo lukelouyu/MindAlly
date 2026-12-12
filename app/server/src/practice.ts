@@ -1,3 +1,8 @@
+/*
+ * Live practice over Socket.IO: Random and Friend Mode pairing, rooms, the server-run timer,
+ * the session state machine, message safety, AI Hints, points, ratings and reports.
+ * The server is authoritative; clients only draw the PracticeState it broadcasts.
+ */
 import { practiceEligibility } from './learning.ts';
 import { randomInt, randomUUID } from 'node:crypto';
 import { MAX_MINUTES, MIN_MINUTES } from './protocol.ts';
@@ -72,6 +77,15 @@ function roleOf(room: Room, seat: Seat): PracticeRole {
   return listensFirst === (room.round === 1) ? 'listener' : 'talker';
 }
 
+/**
+ * Attaches live practice to the HTTP server: pairing, rooms, timers, safety and points.
+ *
+ * The server is authoritative: clients send intentions and draw the `practice:state` it broadcasts.
+ *
+ * @param server The HTTP server to attach Socket.IO to.
+ * @param db Open database.
+ * @param options AI client, limits, clock and timing overrides for tests.
+ */
 export function attachPractice(
   server: Server,
   db: Db,

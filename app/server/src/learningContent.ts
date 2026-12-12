@@ -1,5 +1,10 @@
+/**
+ * Version of the assessed curriculum. Increase it whenever lessons or questions change:
+ * progress is stored per version, so learners re-qualify on the new material.
+ */
 export const LEARNING_VERSION = 1;
 
+/** The five lessons: [title, explanation, example, prompt, choices, index of the correct choice]. */
 export const lessons = [
   ['Mental health literacy', 'Take changes seriously without guessing what caused them.', 'A groupmate stops joining meetings. Ask how they are doing in private.', 'What can you say?', ['I noticed you missed the meetings. How are you doing?', 'I know what condition you have.'], 0],
   ['Active listening', 'Reflect what you heard before asking questions or offering ideas.', 'A friend says their workload feels impossible. Reflect what feels hard.', 'Which reply shows you listened?', ['Everyone has work to do.', 'It sounds like there is a lot on your plate.'], 1],
@@ -9,6 +14,7 @@ export const lessons = [
 ] as const;
 
 // Public prompts and options. The answer key is omitted from the API response.
+/** Assessment questions: [prompt, choices, index of the correct choice]. Pass mark is 80%. */
 export const assessment = [
   ['A classmate has gone quiet lately. What is a good first step?', ['Check in privately and describe what you noticed.', 'Tell the classmate why you think they have changed.'], 0],
   ['A friend says they feel left out. What shows you heard them?', ['You should join a different group.', 'It sounds like being excluded was painful.'], 1],
@@ -17,11 +23,13 @@ export const assessment = [
   ['A friend wants support beyond what you can offer. What can you do?', ['Suggest exploring professional support together, with their permission.', 'Promise to resolve the problem yourself.'], 0],
 ] as const;
 
+/** Rules the learner agrees to when submitting the assessment. */
 export const safetyAgreement = [
   'Use fictional names and situations in practice. Keep real personal details private.',
   'Respect your partner’s boundaries. Either person can end practice at any time.',
   'Use Find Support if you need help beyond practice. For a safeguarding concern, use Report and avoid adding identifying details.',
 ];
+/** Optional before- and after-practice self-checks, in the same shape as assessment questions. */
 export const measurementForms = {
   before: [
     ['A teammate has missed two meetings. Where should you check in?', ['Privately, when they have time.', 'In the group chat.'], 0],

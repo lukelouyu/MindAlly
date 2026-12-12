@@ -1,0 +1,15 @@
+' Shared look for every MindAlly diagram: green to match the app.
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam ArrowColor #2a7a5f
+skinparam ClassBorderColor #2a7a5f
+skinparam ClassBackgroundColor #f4f8f1
+skinparam PackageBorderColor #2a7a5f
+skinparam ParticipantBorderColor #2a7a5f
+skinparam ParticipantBackgroundColor #f4f8f1
+skinparam SequenceLifeLineBorderColor #2a7a5f
+skinparam ComponentBorderColor #2a7a5f
+skinparam ComponentBackgroundColor #f4f8f1
+skinparam StateBorderColor #2a7a5f
+skinparam StateBackgroundColor #f4f8f1
+hide empty members

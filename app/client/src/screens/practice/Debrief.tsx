@@ -10,12 +10,12 @@
  */
 import { useState } from 'react';
 import { Note } from '../../components.tsx';
+import { BASE_POINTS } from '../../../../server/src/protocol.ts';
 import { Icon } from '../../icons.tsx';
 import { STEP_TEXT, type StepResult } from './RealWorldStep.tsx';
 import { getReply, type PracticeSocket } from './shared.tsx';
 
 const JOURNAL_KEY = 'mindally.journal';
-const BASE_POINTS = 60;
 
 function Stars({ label, value, onChange }: { label: string; value: number; onChange: (v: number) => void }) {
   return (
@@ -50,6 +50,11 @@ function saveJournal(entry: { self: number; feedback: string }) {
   }
 }
 
+/**
+ * Private debrief after Round 2.
+ *
+ * @param onDone Called with whether the partner rating was saved.
+ */
 export function Debrief(props: { socket: PracticeSocket | null; partner: string; onDone: (saved: boolean) => void }) {
   const [supported, setSupported] = useState(0);
   const [self, setSelf] = useState(0);

@@ -1,3 +1,8 @@
+/*
+ * Local safety rules for practice messages: contact details, swearing, first-person risk and the
+ * editable unsafe-phrase list. They always run first, so a rule hit never reaches Claude.
+ * Also holds the reviewed hints used when AI is off or unavailable.
+ */
 import type { PracticeHint, PracticeMessage, PracticeRole, SafetyCategory } from './protocol.ts';
 import { GROUP_PROJECT_SCENARIO, type LiveScenario } from './liveScenarios.ts';
 import type { SupportPick } from './supportHints.ts';
@@ -6,6 +11,7 @@ import { matchUnsafePhrase, phraseGroups } from './unsafePhrases.ts';
 // Read the unsafe phrase list now, so a broken server/safety/unsafe-phrases.md stops startup.
 phraseGroups();
 
+/** Scenario used by the reviewed hints and tests. */
 export const SCENARIO = GROUP_PROJECT_SCENARIO;
 
 // Start with the prototype rules. Handle direct safety disclosures separately from mentions
@@ -78,6 +84,7 @@ export function reviewPracticeText(text: string, role: PracticeRole): { category
   return { category: builtIn };
 }
 
+/** Shorthand for reviewPracticeText when only the category is needed. */
 export function checkPracticeText(text: string, role: PracticeRole): SafetyCategory {
   return reviewPracticeText(text, role).category;
 }

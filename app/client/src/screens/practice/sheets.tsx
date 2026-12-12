@@ -14,6 +14,11 @@ const REASONS: [ReportReason, string][] = [
   ['other', 'Something else, or a bug'],
 ];
 
+/**
+ * The Report sheet: pick a reason, optionally block the partner, and send.
+ *
+ * @param canBlock Whether there is a partner to block.
+ */
 export function ReportSheet({ socket, canBlock, onClose }: { socket: PracticeSocket | null; canBlock: boolean; onClose: () => void }) {
   const [reason, setReason] = useState<ReportReason | null>(null);
   const [status, setStatus] = useState<'choosing' | 'sending' | 'sent'>('choosing');

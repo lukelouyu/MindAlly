@@ -1,0 +1,32 @@
+@startuml AiHintSequence
+!include style.puml
+title Asking for an AI Hint
+
+actor Listener
+participant "Session.tsx" as UI
+participant "practice.ts" as P
+participant "supportHints.ts" as S
+participant "practiceAI.ts" as AI
+participant "practiceSafety.ts" as R
+
+Listener -> UI : Get a hint
+UI -> P : practice:hint
+activate P
+P -> S : supportFor(partner's latest message, directory)
+S --> P : SupportPick | null
+alt AI configured
+  P -> AI : hint(scenario, role, last 3 turns, support options)
+  alt success
+    AI --> P : {coaching, suggestion, skill}
+  else error / timeout / refusal
+    P -> R : reviewedHint(role, messages, support)
+    R --> P : reviewed hint
+  end
+else AI off
+  P -> R : reviewedHint(role, messages, support)
+  R --> P : reviewed hint
+end
+P --> UI : reply(PracticeHint) to requester only
+deactivate P
+Listener -> UI : Use hint (fills the draft only)
+@enduml

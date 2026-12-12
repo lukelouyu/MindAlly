@@ -52,6 +52,7 @@ async function call<T>(key: string, path: string, init: RequestInit = {}): Promi
   return body;
 }
 
+/** The moderator console page: key sign-in, open reports, transcript and one review per report. */
 export function ModeratorConsole() {
   const [key, setKey] = useState<string | null>(null);
   const [signInError, setSignInError] = useState<string | null>(null);

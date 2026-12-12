@@ -21,6 +21,7 @@ function ReadyButton({ room, label, onReady }: { room: PracticeState; label: str
   );
 }
 
+/** Shows the shared scenario and the learner's role, with the Ready button. */
 export function Scenario({ room, onReady }: { room: PracticeState; onReady: () => void }) {
   const scenario = room.scenarioTitle ? { title: room.scenarioTitle, body: room.scenario } : splitScenario(room.scenario);
   return (
@@ -51,6 +52,7 @@ export function Scenario({ room, onReady }: { room: PracticeState; onReady: () =
   );
 }
 
+/** Between rounds: shows the learner's new role, with the Ready button. */
 export function Swap({ room, onReady }: { room: PracticeState; onReady: () => void }) {
   return (
     <>
@@ -106,6 +108,7 @@ const END_TEXT: Record<PracticeEnd, string> = {
   error: 'Something went wrong on our side while saving the round, so the practice ended. Rounds already saved are kept.',
 };
 
+/** Shown when a practice ends early; explains why and offers next steps. */
 export function Ended(props: { reason: PracticeEnd; onAgain: () => void; onHome: () => void; onSupport: () => void }) {
   const { reason, onAgain, onHome, onSupport } = props;
   return (

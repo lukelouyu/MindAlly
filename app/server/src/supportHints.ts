@@ -66,6 +66,7 @@ function fromService(service: SupportService): HintSupport {
   return { name: service.name, detail: `${service.who}. Free. ${service.reach}` };
 }
 
+/** The Find Support entries a hint may mention, chosen from what the partner said. */
 export interface SupportPick {
   urgent: boolean; // they sound like they need help now: lead with the 24/7 lines
   service?: SupportService; // the best-fitting service (absent when urgent)

@@ -1,3 +1,7 @@
+/*
+ * Untimed solo practice: three fictional scenarios, each with two replies to compare.
+ * Everything stays on the device.
+ */
 import { useState } from 'react';
 import { TopBar } from '../components.tsx';
 import { navigate } from '../router.ts';
@@ -26,6 +30,7 @@ const scenarios = [
   },
 ];
 
+/** Three untimed fictional scenarios to try alone; nothing is sent. */
 export function SoloPractice() {
   const [selected, setSelected] = useState<number | null>(null);
   const [choice, setChoice] = useState<number | null>(null);

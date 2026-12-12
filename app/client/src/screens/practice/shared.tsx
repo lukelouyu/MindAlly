@@ -9,12 +9,17 @@ import type {
 } from '../../../../server/src/protocol.ts';
 import { Icon } from '../../icons.tsx';
 
+/** Socket.IO client typed with the practice events. */
 export type PracticeSocket = Socket<PracticeServerEvents, PracticeClientEvents>;
 
+/** Picture for each practice role. */
 export const AVATAR: Record<PracticeRole, string> = { listener: '/avatar-listener.png', talker: '/avatar-talker.png' };
+/** Display name of a role. */
 export const roleName = (role: PracticeRole) => (role === 'listener' ? 'Listener' : 'Talker');
+/** The role the learner swaps to. */
 export const otherRole = (role: PracticeRole): PracticeRole => (role === 'listener' ? 'talker' : 'listener');
 
+/** Short tip for each role, shown on the scenario and swap screens. */
 export const ROLE_TEXT: Record<PracticeRole, string> = {
   listener: 'Check in privately. Ask if now is a good time, listen first, and respect it if they want space.',
   talker: 'Play the groupmate. Share at your own pace, or ask for space. Keep it fictional.',
@@ -37,6 +42,7 @@ export async function getReply<T>(request: Promise<PracticeResult<T>>): Promise<
 
 /** Session progress tracker: Scenario, Round 1, Swap, Round 2, Debrief. prototype: progress(now) */
 const STAGES = ['Scenario', 'Round 1', 'Swap', 'Round 2', 'Debrief'];
+/** Progress strip: Scenario, Round 1, Swap, Round 2, Debrief. */
 export function Progress({ now }: { now: number }) {
   return (
     <div className="prog" aria-label={`Session progress: ${STAGES[now]}`}>
@@ -70,6 +76,7 @@ export function useSecondsLeft(timer: PracticeState['timer']): number {
   return seconds;
 }
 
+/** Formats seconds as `mm:ss` for the timer. */
 export const mmss = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 
 /** The clock chip in the top bar. Faded while the round is not running. prototype: timerChip(on) */

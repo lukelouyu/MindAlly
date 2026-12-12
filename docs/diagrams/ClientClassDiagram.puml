@@ -1,0 +1,63 @@
+@startuml ClientClassDiagram
+!include style.puml
+!pragma layout smetana
+title Client components (React function components shown as classes)
+
+class App {
+  meState: MeState
+  route: Route
+}
+class "router.ts" as Router <<module>> {
+  +useRoute(): Route
+  +navigate(route)
+}
+class "api.ts" as Api <<module>> {
+  +readToken()
+  +loadMe() / loadLearning() / loadSupport() ...
+}
+class Splash
+class Home
+class Learning
+class SoloPractice
+class Practice {
+  socket: PracticeSocket
+  room: PracticeState
+}
+class PracticeGate
+class Pairing
+class SafetyCheck
+class Session
+class Debrief
+class RealWorldStep
+class ReportSheet
+class FindSupport
+class Settings
+class PracticeSafetySettings
+class PracticeLimits
+class AccountForm
+class About
+
+App --> Router
+App --> Splash
+App --> Home
+App --> Learning
+App --> SoloPractice
+App --> Practice
+App --> FindSupport
+App --> Settings
+App --> AccountForm
+App --> About
+Practice --> PracticeGate
+Practice --> Pairing
+Practice --> SafetyCheck
+Practice --> Session
+Practice --> Debrief
+Practice --> RealWorldStep
+Session --> ReportSheet
+Settings --> PracticeSafetySettings
+Settings --> PracticeLimits
+Home ..> Api
+Learning ..> Api
+Settings ..> Api
+FindSupport ..> Api
+@enduml

@@ -17,6 +17,12 @@ import { attachPractice } from './practice.ts';
 import { createPracticeAI, type PracticeAI } from './practiceAI.ts';
 import { apiRouter, type ApiOptions } from './routes.ts';
 
+/**
+ * Builds the Express app: JSON parsing, the API and, in production, the built client.
+ *
+ * @param db Open database; seeded with content if new.
+ * @param options API options such as keys and limits.
+ */
 export function createApp(db: Db, options: ApiOptions = {}): express.Express {
   ensureContent(db); // a brand-new database gets the content from server/seed
   const app = express();
@@ -31,6 +37,7 @@ export function createApp(db: Db, options: ApiOptions = {}): express.Express {
   return app;
 }
 
+/** Creates the HTTP server with the Express app and the Socket.IO practice endpoint attached. */
 export function createMindAllyServer(
   db: Db,
   options: {

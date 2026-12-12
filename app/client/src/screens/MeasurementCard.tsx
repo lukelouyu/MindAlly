@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { PracticeMeasurement } from '../../../server/src/protocol.ts';
 import { loadMeasurement, saveMeasurement } from '../api.ts';
 
+/** Optional before- and after-practice self-check card on the Learning screen. */
 export function MeasurementCard() {
   const [data, setData] = useState<PracticeMeasurement | null>(null);
   const [open, setOpen] = useState(false);

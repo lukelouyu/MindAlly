@@ -5,10 +5,14 @@
  */
 import type { Cost, SupportService, SupportType } from '../../server/src/protocol.ts';
 
+/** The four Find Support filters. */
 export type FilterKey = 'status' | 'area' | 'cost' | 'inst';
+/** The chosen value of each filter. */
 export type Filters = Record<FilterKey, string>;
 
+/** Filter value meaning "no filter". */
 export const ANY = 'any';
+/** All filters cleared. */
 export const NO_FILTERS: Filters = { status: ANY, area: ANY, cost: ANY, inst: ANY };
 
 /**
@@ -52,6 +56,7 @@ export const TYPE_LABEL: Record<SupportType, string> = {
   self: 'Online self-help',
 };
 
+/** Display text for each cost band. */
 export const COST_LABEL: Record<Cost, string> = {
   free: 'Free',
   paid: 'Paid, subsidies available',

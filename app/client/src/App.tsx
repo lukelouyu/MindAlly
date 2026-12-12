@@ -17,8 +17,10 @@ import { Learning } from './screens/Learning.tsx';
 import { About } from './screens/About.tsx';
 import { Splash } from './Splash.tsx';
 
+/** The device's identity as App knows it: still loading, ready, or failed with a message. */
 export type MeState = { status: 'loading' } | { status: 'ready'; me: Me } | { status: 'error'; message: string };
 
+/** The learner app: loads the identity once, shows the screen for the hash route, and the splash. */
 export function App() {
   const route = useRoute();
   const previousRoute = useRef(route);

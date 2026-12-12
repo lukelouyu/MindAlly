@@ -1,3 +1,4 @@
+/** The default scenario, also used by the AI tests. */
 export const GROUP_PROJECT_SCENARIO = 'A usually upbeat groupmate has missed two project meetings. Ari wants to check in privately. The groupmate can talk or ask for space.';
 
 const scenarios = [
@@ -27,8 +28,14 @@ const scenarios = [
   },
 ] as const;
 
+/** One fictional live-practice scenario. */
 export type LiveScenario = (typeof scenarios)[number];
 
+/**
+ * Picks the scenario for a practice, rotating every two completed rounds.
+ *
+ * @param completedRounds The host learner's completed rounds so far.
+ */
 export function liveScenario(completedRounds: number): LiveScenario {
   return scenarios[Math.floor(completedRounds / 2) % scenarios.length] ?? scenarios[0];
 }

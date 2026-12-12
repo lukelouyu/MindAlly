@@ -4,6 +4,7 @@ import { loadAboutContent } from '../api.ts';
 import { TopBar } from '../components.tsx';
 import { navigate } from '../router.ts';
 
+/** The About MindAlly guide, loaded from the server, with a retry on failure. */
 export function About() {
   const [content, setContent] = useState<AboutContent>();
   const [error, setError] = useState('');

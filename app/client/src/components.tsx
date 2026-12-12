@@ -201,6 +201,7 @@ export interface ToastMessage {
   kind: 'ok' | 'error';
 }
 
+/** A short message at the bottom of the screen that hides itself, then calls `onDone`. */
 export function Toast({ toast, onDone }: { toast: ToastMessage | null; onDone: () => void }) {
   const onDoneRef = useRef(onDone);
   onDoneRef.current = onDone;

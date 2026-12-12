@@ -39,6 +39,7 @@ function LimitBar({ title, used, limit, reset }: { title: string; used: number; 
   );
 }
 
+/** Settings card: sessions left under each practice limit, with a live reset countdown. */
 export function PracticeLimits({ sessions }: { sessions?: SessionAllowance }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {

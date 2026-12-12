@@ -1,6 +1,7 @@
 import { findAccountByUserId, type Db } from './db.ts';
 import { LEARNING_VERSION, measurementForms } from './learningContent.ts';
 
+/** Reads a learner's optional self-checks and which one, if any, is due next. */
 export function practiceMeasurement(db: Db, userId: string) {
   const row = db.prepare(`SELECT baseline AS before, follow_up AS after, round_at_baseline AS roundAtBaseline
       FROM practice_measurement WHERE user_id = ? AND version = ?`)
@@ -19,6 +20,11 @@ function completedMoreRounds(db: Db, userId: string, since: number) {
     .get(since, userId, userId));
 }
 
+/**
+ * Saves the before- or after-practice self-check.
+ *
+ * @returns `true` when saved; `false` if that check is not due or the answers are invalid.
+ */
 export function savePracticeMeasurement(db: Db, userId: string, phase: unknown, answers: unknown): boolean {
   const available = practiceMeasurement(db, userId).phase;
   if (!available || phase !== available || !Array.isArray(answers)) return false;
@@ -34,6 +40,11 @@ export function savePracticeMeasurement(db: Db, userId: string, phase: unknown, 
   return result.changes === 1;
 }
 
+/**
+ * Aggregates paired self-check scores and check-ins for the pilot group.
+ *
+ * Groups smaller than the minimum are suppressed so no learner can be singled out.
+ */
 export function pilotImpact(db: Db, pilot: ReadonlySet<string> | undefined, now: number) {
   const ids = [...(pilot ?? [])].filter((id) => {
     const account = findAccountByUserId(db, id);
